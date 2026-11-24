@@ -129,9 +129,25 @@ Each step must be justified by its own row; if "BWGNN + chart coordinates" takes
 
 ---
 
+## F. Alternative Phase 2: operator learned by variable projection (Section 5 of the note)
+
+Purpose: make the learned spectral operator the central object. The readout is solved exactly for every operator and the operator is trained on a leave-one-out loss, so the weights cannot absorb it.
+
+- [x] Toy (`operator_learning_toy.py`, synthetic, CPU): three starts end within 0.03 of each other for every score set; with oracle and 20%-flipped oracle scores the operator becomes signed (test AUPRC 0.72 to 0.95–1.00, label frequency 0.129 to 0.04–0.00).
+- [x] Found in the toy: $\eta$ also changes the weight of the self-loop relative to the neighbors. An unsigned operator with a learned self-loop weight reaches 0.784 against 0.718, and the gain of the calibrated scores disappears against it.
+- [x] Found in the toy: with shuffled scores the operator still moves and test AUPRC falls. The leave-one-out loss is optimistic once the operator is tuned on it.
+- [ ] **F1. "Lazy BWGNN" control on real data**: $\eta=0$ with a learned or grid-selected self-loop weight, against BWGNN and against the draft's model. This also checks whether part of the WSDM gain is a self-loop effect. Cheap; do it with A1.
+- [ ] **F2. Guard**: shuffled-score null for the gain in the operator loss (B shuffles, seconds each), penalty towards BWGNN, and the validation check of Section 4. Rerun the toy: the shuffled row must return BWGNN, the 20%-flipped row must sign.
+- [ ] **F3. Port to `BWGNN_codebase`** (GPU, sparse products on the full graph, readout on the 100 labeled nodes): operator with $\eta$, the self-loop weight and one curvature parameter; per-relation slopes where relation ids exist (A2).
+- [ ] **F4. Real data** (needs a go-ahead): start-independence, operator trajectory and label frequency, controls, and the ladder BWGNN / lazy BWGNN / learned operator with ridge readout / learned operator with the network.
+- [ ] **F5. Theory**: identifiability of the operator loss in the one-step model (is its minimizer the deflection-optimal map of N7? the toy's oracle row stops at 0.58, not 1); the map family contains the optimal aggregator at all nodes at once; containment of lazy BWGNN.
+- [ ] **F6. Related work**: learned graph shift operators, bilevel graph-structure learning, signed attention weights. State exactly what is new here before it is called the central novelty.
+
+---
+
 ## E. Risks to watch
 - Chart fitting on sparse or very high-degree graphs (ball size, memory on T-Finance).
 - 20 labeled anomalies for a `d`-dimensional `delta`: reduce dimension first; report sensitivity to the label draw.
 - The certified rule has little power at 100 labels; it will often return BWGNN. Report it as a guarantee, not as the selection mechanism.
 - If A1 shows a carrier effect, the "sign, don't prune" message needs to be narrowed before submission.
-- With $\eta$ fixed before training, the paper can no longer describe the operator as adapting during training. The argument for the operator has to rest on the fixed-$\eta$ results (grid and computed $\eta$) and on N6–N7.
+- With $\eta$ fixed before training, the paper can no longer describe the operator as adapting during training, unless the alternative Phase 2 of block F is adopted: there the operator is learned, before the network is trained. The argument for the operator has to rest on the fixed-$\eta$ results (grid and computed $\eta$) and on N6–N7.

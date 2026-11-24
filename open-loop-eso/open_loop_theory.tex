@@ -23,7 +23,7 @@
 
 \paragraph{Design in brief.} Phase~1 fits a \emph{local chart} of the normal data around every node (origin and tangent directions), reads each node's off-manifold displacement as evidence, and turns it into edge-type posteriors through a compatibility prior that may depend on label-free edge covariates. It passes to Phase~2 (i) the frozen scores $\qh_{uv}$ and (ii) the chart coordinates of the nodes. Phase~2 is the signed operator of the draft, with $\eta=0$ (BWGNN) kept as a certified fallback. Nothing flows back.
 
-\paragraph{Status.} \st{proved} = proof below; \st{checked} = also verified numerically. Results N5--N8 hold in the one-step linear setting of the draft's Theorem~4 and inherit its Assumption~2. Toy numbers (Section~5) come from a synthetic model with a linear Phase~2. ``The draft'' is the paper on this branch, which has Theorems~1--8 and Corollaries~1--6; Theorem~8 and Corollary~6 are its Brier-score results. The numbers N1--N12 are local to this note and are not the candidate results N1--N10 of \texttt{theory-phase1/theory.md}. The note was checked on Nov~25, 2026; the changes are listed in \texttt{todo\_open\_loop.md}.
+\paragraph{Status.} \st{proved} = proof below; \st{checked} = also verified numerically. Results N5--N8 hold in the one-step linear setting of the draft's Theorem~4 and inherit its Assumption~2. Toy numbers (Sections~5 and~6) come from a synthetic model with a linear Phase~2. ``The draft'' is the paper on this branch, which has Theorems~1--8 and Corollaries~1--6; Theorem~8 and Corollary~6 are its Brier-score results. The numbers N1--N12 are local to this note and are not the candidate results N1--N10 of \texttt{theory-phase1/theory.md}. The note was checked on Nov~25, 2026; the changes are listed in \texttt{todo\_open\_loop.md}.
 
 %======================================================================
 \section{Phase 1: latent edge types on local charts}
@@ -187,6 +187,45 @@ Oracle & Amazon & .824 & .981 & .984 & 5/0/0 & $0.72$\\
 Oracle & YelpChi & .227 & .881 & .976 & 5/0/0 & $0.87$\\\bottomrule
 \end{tabular}\end{center}
 \noindent With informative scores the selection finds $\eta\in\{0.5,0.8\}$ on every split and beats both BWGNN and the model left at its start. With the current calibrated scores the validation gain does not predict the test gain, so an unguarded selection picks noise: this is the case the default-to-BWGNN rule is for. The grid for the oracle rows has no $\eta=1$ member, the oracle operator reveals the class through the neighborhood's net sign, and there are five splits; the node-level estimator has not been run.
+
+%======================================================================
+\section{An alternative Phase 2: the operator is learned by variable projection}
+\paragraph{Aim.} Make the signed operator the object that is learned, in a way that can be shown and defended. The design answers the four causes of the probe one by one.
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}p{0.40\linewidth}p{0.54\linewidth}@{}}\toprule
+Cause found by the probe & Answer in this design\\\midrule
+Step on $\eta$ capped, model selected early & operator parameters are optimized directly, before the network is trained\\
+Gradient vanishes when the training loss interpolates & the operator loss is a leave-one-out loss, which the readout cannot drive to zero\\
+Weights adapt to the current operator & the readout is solved exactly for every operator, so the loss is a function of the operator alone\\
+No stable direction with weak scores & a penalty towards BWGNN and a test against shuffled scores decide whether the operator moves at all\\\bottomrule
+\end{tabular}\end{center}
+
+\paragraph{Design.}
+\emph{Operator.} $W_{uv}(\theta)=1-2g_\theta(\qh_{uv})$ for $v\neq u$ and $W_{uu}=a$, with $g_\theta$ monotone and $g_\theta(0)=0$; $\bm L_\theta=\bm I-\bm D_\theta^{-1/2}\bm W(\theta)\bm D_\theta^{-1/2}$, $D_{\theta,u}=\sum_v|W_{uv}(\theta)|$. The draft's family is $g(q)=\eta q$, $a=1$. Under Assumption~2 the optimal weight $c_v/\varsigma_v^2$ of Theorem~4 is one function of the score, the same at every node, so a family of maps can contain the optimal aggregator at all nodes at once, which a single $\eta$ cannot unless the reliability curve is affine (Theorem~\ref{thm:eta}). Relation types and other label-free edge covariates enter as further arguments of $g_\theta$.
+\emph{Features.} $\bm\Phi(\theta)=[\mathcal W_k(\bm L_\theta)\bm X]_k$, the Beta bank applied to standardized features or chart coordinates, with no trained layer before the propagation.
+\emph{Readout.} Ridge regression on the labeled nodes, solved in closed form for every $\theta$.
+\emph{Operator loss.} $F(\theta)$ = class-weighted leave-one-out squared error of that readout, which is also in closed form, plus a penalty $\tau\,\|g_\theta\|^2$ that pulls towards $\theta=0$. $F$ is differentiable in $\theta$ through the sparse products.
+\emph{After the operator is fixed.} Either keep the ridge readout, or train the nonlinear network of the draft on $\bm L_{\hat\theta}$. Nothing returns to Phase~1.
+
+\paragraph{What it gives the paper.} A learned spectral operator with a trajectory that can be plotted: $g_\theta$ over the iterations, the label frequency of Theorem~2 falling as the operator moves, and the label energy of Corollary~2 moving across the channels. The test that the draft's $\eta$ fails becomes the first result: every start reaches the same operator.
+
+\paragraph{Toy check (\texttt{operator\_learning\_toy.py}).} Synthetic camouflage graph, 1{,}500 nodes, 8\% anomalies, 100 labels, 5 seeds, CPU; run without the penalty and without any guard, to see what the bare criterion does. Test AUPRC of the ridge readout on the unlabeled nodes.
+\begin{center}\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccccc@{}}\toprule
+ & \multicolumn{3}{c}{Self-loop fixed at 1 (draft's family)} & \multicolumn{3}{c}{Self-loop weight learned}\\
+Scores & $\hat\eta$ from $0.2/0.5/0.8$ & $\eta=0$ & learned & $\hat\eta$ from $0.2/0.5/0.8$ & $\eta=0$ & learned\\\midrule
+Calibrated (draft's Phase 1) & $.23/.23/.23$ & .718 & .728 & $.27/.27/.27$ & .784 & .780\\
+Oracle, 20\% flipped & $.50/.49/.48$ & .718 & .946 & $.49/.49/.47$ & .784 & .944\\
+Oracle & $.57/.59/.58$ & .718 & .999 & $.58/.60/.58$ & .784 & .998\\
+Calibrated, shuffled over pairs & $.45/.45/.45$ & .718 & .698 & $.54/.55/.54$ & .784 & .746\\\bottomrule
+\end{tabular}\end{center}
+\noindent Reading.
+(1) \emph{The operator is identified.} The three starts end within $0.03$ of each other in every row, against $0.6$ for the draft's training on Amazon and YelpChi.
+(2) \emph{With informative scores it moves to a signed operator} and the label frequency falls from $0.129$ to $0.039$ (20\% flipped) and $0.000$ (oracle).
+(3) \emph{$\eta$ is confounded with the self-loop.} Every weight except the self-loop shrinks with $\eta$, so $\eta$ also sets how much a node keeps of itself. An unsigned operator with a learned self-loop weight (``lazy BWGNN'') reaches $.784$ against $.718$, and the gain of the calibrated scores ($.718\to.728$) disappears against it ($.784\to.780$). The self-loop weight must be a parameter of the reference, here and in the comparison of the draft's model with BWGNN.
+(4) \emph{The negative control fails without a guard.} With shuffled scores the operator still moves ($\hat\eta$ has standard deviation $0.5$ over seeds) and test AUPRC falls. The leave-one-out loss is unbiased at a fixed operator ($0.527$ against $0.526$ on the unlabeled nodes at $\eta=0$) but optimistic once the operator is tuned on it: with the calibrated scores it falls to $0.460$ while the loss on the unlabeled nodes rises to $0.567$. A six-slope map overfits more than one $\eta$.
+
+\paragraph{What is therefore required.} A low-dimensional operator (one to three parameters per relation), the penalty towards BWGNN, and a decision that does not reuse the loss the operator was tuned on: the gain in $F$ must exceed its distribution under shuffled scores, or the comparison is made on validation labels (Section~4). Open: whether the minimizer of $F$ is the deflection-optimal map of Theorem~\ref{thm:eta} (in the toy the oracle row stops at $\eta\approx0.58$, not at $1$); a statement and proof of identifiability in the one-step model; whether learned graph shift operators and bilevel structure learning in the literature already cover this construction; and every real-data result.
 
 %======================================================================
 \section{Toy evidence}
