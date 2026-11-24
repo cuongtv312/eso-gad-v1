@@ -1,9 +1,26 @@
 # TODO: ESO-GAD without the feedback loop
 
 Design: Phase 1 = local-chart latent edge model; Phase 2 = signed operator with BWGNN (`eta = 0`) as certified fallback; nothing flows back.
-Theory: `notes/open_loop_theory.tex` (results N1–N12).
+Theory: `open_loop_theory.tex` in this folder (results N1–N12). The numbers are local to the note; `theory-phase1/theory.md` uses N1–N10 for other candidate results.
+Branch: `open-loop-eso`. Commits for this line of work start with `OpenLoop:`.
 
-This list supersedes `notes/todo.md`. Still valid from the old list: **F1** (signature field), **F2.1** (calibrator validation), **F2.2** (node-classifier control). No longer needed: **F2.3–F2.5** (frustrated/cut split, consensus preview), which only served the loop.
+This list supersedes `notes/todo.md`. Still valid from the old list: **F1** (signature field), **F2.1** (calibrator validation), **F2.2** (node-classifier control). No longer needed: **F2.3–F2.5** (frustrated/cut split, consensus preview), which only served the loop. The old list and the earlier note are not in this repository, so F1, F2.1 and F2.2 have to be restated here before they can be run.
+
+---
+
+## Check of Nov 25, 2026
+
+What was checked and what changed. Details are in the note and in `theory-phase1/learn_eta_vs_fixed_eta.md` §8.
+
+- [x] Proofs of N1–N3, N5–N8, N11, N12 re-derived by hand. `check_interface.py` runs on this machine and passes.
+- [x] N5–N7 against the paper's Theorem 4 and its appendix proof: same conditioning (on $y_u$ and the scores), same $c_v=1-2p(\hat q_{uv})$, self-loop with $c_u=1$ and no sign variance.
+- [x] **N6 corrected.** $J^\star=J_0$ iff $c_v$ is constant. $J^\star=J(c)$ alone also holds for hard signs.
+- [x] **N7 corrected.** The "strict iff $\rho_u>0$" needs $\sum_v c_v>0$ (106 counterexamples in 1,979 random nodes without it). The optimum $\eta^\star_u$ is now stated; it is above 1, outside the implemented range, at 515 of 1,780 random nodes.
+- [x] The paper on this branch has Theorem 8 and Corollary 6, which the note did not know. N5 is now placed next to Theorem 8 and N7 next to Corollary 6(iii).
+- [x] Cross-references in the note printed as "NN7"; fixed.
+- [x] **$\eta$ does not learn (probe brought from `dtu`).** Amazon and YelpChi, shipped splits 0–4: from the starts 0.2 / 0.5 / 0.8 the learned $\eta$ ends at 0.21 / 0.52 / 0.81 and 0.22 / 0.55 / 0.81. The step is capped at 0.0025 per epoch, the model is selected after 8 to 17 epochs, the gradient on $\eta$ falls with the training loss, and the weights adapt to the current $\eta$. Oracle scores, lr 0.1 on $\eta$, 1000 labels and a low-pass-only head do not change it. Consequence for this design: the node loss to $\eta$ path is the last feedback path and it carries nothing, so $\eta$ is set before Phase 2 (C3) and the operator does not move during training.
+- [ ] Not reproducible here: the toy table of the note. `toy_chart_em.py` imports `toy` (`make_graph`, `signed_op`, `phase2`) from `/home/claude/sim`, which was not carried over.
+- [ ] The note's PDF is the provided build and does not contain these changes. TeX Live on this machine lacks `booktabs`, `enumitem`, `xcolor` and `hyperref`'s dependencies; the source compiles with stand-ins for those.
 
 ---
 
@@ -15,10 +32,12 @@ These three decide what the paper can claim. Run on Amazon, YelpChi, Tolokers, Q
   - If BWGNN + `s_u` matches ESO-GAD: the current gain is carried node evidence, not a sign effect (Corollary N4). The paper must say so and the new Phase 1 has to supply edge-specific information.
   - If ESO-GAD is clearly better: signing does real work; report the control in the main text.
 - [ ] **A2. Edge-specific information inventory.**
-  - [ ] Check whether the loader keeps relation ids for Amazon and YelpChi; if so, record per-relation edge heterophily.
-  - [ ] Descriptor-block ablation of the current calibrator: endpoint-feature block only, structural block only, both. Edge AUROC / AUPRC / Brier on E0 with oracle labels.
+  - [ ] Check whether the loader keeps relation ids for Amazon and YelpChi; if so, record per-relation edge heterophily. (Nov 25: the default loader reads GADBench's homogeneous graphs and drops them. DGL's multi-relation Amazon and YelpChi are in `~/.dgl`; `Dataset(name, source='dgl', homo=False)` keeps the relations. The node order of the two sources still has to be matched.)
+  - [ ] Descriptor-block ablation of the current calibrator: endpoint-feature block only, structural block only, both. Edge AUROC / AUPRC / Brier on E0 with oracle labels. (Run with `--exact_overlap`: by default the Salton / Jaccard statistics are zeroed above 5M edges, which leaves only degree features in the structural block on Amazon and YelpChi.)
   - [ ] Within-node resolution: variance of `q_hat` over each node's edges, by class. (Theorem N6: zero resolution means zero gain.)
 - [ ] **A3. Lift test (Prop. N10)** on the current scores: permutation p-value of `mean s_u (labeled anomalies) - mean s_u (labeled normal)` per split. Uses only training labels and cross-fitted scores.
+  - The test detects node-class information, which can be pure echo (Corollary N4). The paper's edge target estimates "touches an anomaly" (Proposition 2), so the current scores are expected to pass while fixed $\eta=1$ does not beat $\eta=0$ on Amazon or YelpChi (0.830 against 0.824, 0.251 against 0.227, five splits). Read A3 together with A1, never alone.
+  - "Lift" here is a difference of class means of $s_u$. It is not the node-wise lift of `learn_eta_vs_fixed_eta.md` §2.2 (contrast inside a node's edges), which is what A2's within-node resolution measures.
 - [ ] Carry over F1 (does a local signature differ from the global one?) and F2.1–F2.2 from the old list.
 
 **Decision after A:**
@@ -32,7 +51,8 @@ These three decide what the paper can claim. Run on Amazon, YelpChi, Tolokers, Q
 
 ## B. Theory
 
-- [ ] Check N5–N7 against the appendix proof of Theorem 4: same conditioning, same definition of `c_v`, self-loop handled the same way.
+- [x] Check N5–N7 against the appendix proof of Theorem 4: same conditioning, same definition of `c_v`, self-loop handled the same way. (Nov 25: they agree.)
+- [ ] Decide the range of $\eta$: keep $[0,1]$ and state N7 for it, or widen it (Proposition 1 holds for every $\eta\ge0$).
 - [ ] Write the general-SNR statement of N7 with a single global `eta` (sum over nodes), or state it per node as an upper bound.
 - [ ] Decide how Assumption 1's independence clause is reworded; add the two-regime remark (coupling part under Assumption 2, echo part under Corollary N4).
 - [ ] Split-feature construction: state the block-independence condition precisely (whitened coordinates).
@@ -46,7 +66,7 @@ These three decide what the paper can claim. Run on Amazon, YelpChi, Tolokers, Q
 
 ### C1. Phase 1: local charts
 - [ ] Reduce features if `d` is large (Weibo 400, Questions 301): PCA to `r <= 32`.
-- [ ] Balls: 2-hop with neighbor sampling (cap 256); fall back to 1-hop on dense graphs.
+- [ ] Balls: 2-hop with neighbor sampling (cap 256); fall back to 1-hop on dense graphs. (Amazon has mean degree about 740, so a 2-hop ball is nearly the whole graph: the capped 1-hop ball is the normal case there.)
 - [ ] Per node: robust origin `o_u`; top-`k` local eigenpairs (`k` in {2, 3, 4}); isotropic remainder `s_u^2`; shrink toward the global covariance when the ball has fewer than about `5*r` nodes.
 - [ ] `delta` by GLS from the labeled anomalies **only** (the unsupervised update drifted in the toy).
 - [ ] Node evidence `l_u` (Eq. 1) and chart coordinates `Sigma_u^{-1} (x_u - o_u - delta/2)`.
@@ -61,8 +81,8 @@ These three decide what the paper can claim. Run on Amazon, YelpChi, Tolokers, Q
 ### C3. Phase 2
 - [ ] Feed chart coordinates (concatenated with raw features) into the encoder.
 - [ ] Optional: variance-aware weights with a learnable `kappa >= 0` (Prop. N8).
-- [ ] `eta` selection: learned as now, plus a grid `{0, .25, .5, .75, 1}` run for the guarantee.
-- [ ] Fallback rule: lift test (N10) on training labels; certified comparison with BWGNN (N11) on a part of the validation set not used for early stopping.
+- [ ] `eta` selection: **not learned** (Check of Nov 25). Two candidates, both fixed before Phase 2: the least-squares slope of Corollary 6(iii) on cross-fitted doubly-labeled edges (needs a fallback where those are few; the Nov 18 count on the earlier machine was 4 on Questions, 6 on Reddit and 50 on YelpChi in split 0, not re-counted here), and a grid `{0, .25, .5, .75, 1}` selected on validation AUPRC (N12). The learned variant stays as an ablation with its start value stated.
+- [ ] Fallback rule: lift test (N10) on training labels; certified comparison with BWGNN (N11) on a part of the validation set not used for early stopping. (GADBench uses all 100 validation labels for early stopping. Holding out 50 gives a radius of 0.30 at $\delta=0.1$ and halves the early-stopping set.)
 - [ ] Make the `eta = 0` member literally BWGNN (same readout) or include BWGNN itself as a candidate.
 
 ---
@@ -70,7 +90,8 @@ These three decide what the paper can claim. Run on Amazon, YelpChi, Tolokers, Q
 ## D. Experiments
 
 ### D1. Synthetic (extend the toy)
-- [ ] Rerun the chart toy with the real Phase 2 code.
+- [ ] Rewrite the missing `toy` module (`make_graph`, `signed_op`, `phase2`) or port the toy to `BWGNN_codebase`, then rerun the chart toy with the real Phase 2 code.
+- [ ] Report the covariate alone next to the toy's last row: with `kappa = 2` it has edge AUROC 0.92 by itself.
 - [ ] Sweep covariate strength, chart contrast (origin spread, tangent variance), anomaly rate.
 - [ ] Verify N6–N7 empirically: gain against within-node resolution and against `rho^2`.
 
@@ -104,3 +125,4 @@ Each step must be justified by its own row; if "BWGNN + chart coordinates" takes
 - 20 labeled anomalies for a `d`-dimensional `delta`: reduce dimension first; report sensitivity to the label draw.
 - The certified rule has little power at 100 labels; it will often return BWGNN. Report it as a guarantee, not as the selection mechanism.
 - If A1 shows a carrier effect, the "sign, don't prune" message needs to be narrowed before submission.
+- With $\eta$ fixed before training, the paper can no longer describe the operator as adapting during training. The argument for the operator has to rest on the fixed-$\eta$ results (grid and computed $\eta$) and on N6–N7.

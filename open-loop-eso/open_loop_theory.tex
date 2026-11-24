@@ -3,7 +3,8 @@
 \usepackage{amsmath,amssymb,amsthm,bm,booktabs,enumitem,xcolor}
 \usepackage[hidelinks]{hyperref}
 \setlist{itemsep=1pt,topsep=3pt,leftmargin=1.4em}
-% New results are numbered N1, N2, ... to keep them apart from the draft's Theorems 1--7.
+% New results are numbered N1, N2, ... to keep them apart from the paper's Theorems 1--8.
+% They are local to this note: theory-phase1/theory.md uses N1--N10 for other candidate results.
 \newtheorem{theorem}{Theorem}\renewcommand{\thetheorem}{N\arabic{theorem}}
 \newtheorem{proposition}[theorem]{Proposition}
 \newtheorem{corollary}[theorem]{Corollary}
@@ -22,7 +23,7 @@
 
 \paragraph{Design in brief.} Phase~1 fits a \emph{local chart} of the normal data around every node (origin and tangent directions), reads each node's off-manifold displacement as evidence, and turns it into edge-type posteriors through a compatibility prior that may depend on label-free edge covariates. It passes to Phase~2 (i) the frozen scores $\qh_{uv}$ and (ii) the chart coordinates of the nodes. Phase~2 is the signed operator of the draft, with $\eta=0$ (BWGNN) kept as a certified fallback. Nothing flows back.
 
-\paragraph{Status.} \st{proved} = proof below; \st{checked} = also verified numerically. Results N5--N8 hold in the one-step linear setting of the draft's Theorem~4 and inherit its Assumption~2. Toy numbers (Section~4) come from a synthetic model with a linear Phase~2.
+\paragraph{Status.} \st{proved} = proof below; \st{checked} = also verified numerically. Results N5--N8 hold in the one-step linear setting of the draft's Theorem~4 and inherit its Assumption~2. Toy numbers (Section~4) come from a synthetic model with a linear Phase~2. ``The draft'' is the paper on this branch, which has Theorems~1--8 and Corollaries~1--6; Theorem~8 and Corollary~6 are its Brier-score results. The numbers N1--N12 are local to this note and are not the candidate results N1--N10 of \texttt{theory-phase1/theory.md}. The note was checked on Nov~25, 2026; the changes are listed in \texttt{todo\_open\_loop.md}.
 
 %======================================================================
 \section{Phase 1: latent edge types on local charts}
@@ -81,30 +82,35 @@ For every weight vector $\vartheta\neq0$ that depends on the scores only, $J(\va
 \]
 \end{theorem}
 \begin{proof}$\sum_v\vartheta_vc_v=\ip{\vartheta}{\vartheta^\star}$, $\sum_v\vartheta_v^2\varsigma_v^2=\ip{\vartheta}{\vartheta}$ and $(J^\star)^2=\|\bm\mu\|^2\ip{\vartheta^\star}{\vartheta^\star}$. The second claim is $\|\vartheta^\star\|_\varsigma^2\sin^2\angle=\min_t\|t\vartheta-\vartheta^\star\|_\varsigma^2$.\end{proof}
-\noindent The separability lost to an imperfect Phase~1 is \emph{quadratic} in the weight error and blind to a global rescaling. This is the second-order counterpart of the draft's Theorems~5--6, which are first-order in the score error.
+\noindent The separability lost to an imperfect Phase~1 is \emph{quadratic} in the weight error and blind to a global rescaling. The paper's Theorem~8 has this form for a fixed labeling: the node factor is $\sqrt{\tilde d_u}\cos\theta_u$ with $\theta_u$ the angle to the \emph{true signs}, and the loss is at most four times the local Brier score. Theorem~\ref{thm:transfer} is the same identity in the setting of Theorem~4. The angle is taken in the $\varsigma$-weighted inner product and the reference is the optimal weight $c_v/\varsigma_v^2$, so the uncertainty that no calibrator can remove is not counted as a loss. Theorems~5--6 remain the first-order statements about the operator.
 
 \begin{theorem}[Calibrated signing never loses to the unsigned operator]\st{proved, checked}\label{thm:dominance}
-If the scores are calibrated, then at every node $J^\star\ge J(\bm c)\ge J_0$, where $J(\bm c)$ uses the plain soft signs of the draft at $\eta=1$. Both inequalities are equalities iff $c_v$ is constant over the edges of $u$. Moreover
+If the scores are calibrated, then at every node $J^\star\ge J(\bm c)\ge J_0$, where $J(\bm c)$ uses the plain soft signs of the draft at $\eta=1$. $J^\star=J_0$ iff $c_v$ is constant over the edges of $u$ (with the self-loop: $c_v\equiv1$). $J^\star=J(\bm c)$ holds already when $c_v^2$ takes a single value on the edges with $c_v\neq0$, for example for hard signs. Moreover
 $(J^\star)^2-J_0^2=\|\bm\mu\|^2\sum_v\varsigma_v^2(\vartheta^\star_v-\bar\vartheta^\star)^2$ with $\bar\vartheta^\star$ the $\varsigma^2$-weighted mean, which for $\|\bm\mu\|\ll\sigma$ equals
 \[
 (J^\star)^2-J_0^2=\frac{\|\bm\mu\|^2}{\sigma^2}\;\tilde d_u\;\mathrm{Var}_{v}(c_v).
 \]
 \end{theorem}
 \begin{proof}
-$J^\star\ge J(\vartheta)$ for all $\vartheta$ and the gap formula follow from Theorem~\ref{thm:transfer} with $\vartheta=\bm1$. For $J(\bm c)\ge J_0$: $c_v^2$ and $\varsigma_v^2$ are oppositely ordered, so Chebyshev's sum inequality gives $\sum_vc_v^2\varsigma_v^2\le\tilde d_u^{-1}\sum_vc_v^2\sum_v\varsigma_v^2$; with $(\sum_vc_v)^2\le\tilde d_u\sum_vc_v^2$ this yields $J(\bm c)^2\ge J_0^2$, and $J(\bm c)\ge0$.
+$J^\star\ge J(\vartheta)$ for all $\vartheta$ and the gap formula follow from Theorem~\ref{thm:transfer} with $\vartheta=\bm1$. For $J(\bm c)\ge J_0$: $c_v^2$ and $\varsigma_v^2$ are oppositely ordered, so Chebyshev's sum inequality gives $\sum_vc_v^2\varsigma_v^2\le\tilde d_u^{-1}\sum_vc_v^2\sum_v\varsigma_v^2$; with $(\sum_vc_v)^2\le\tilde d_u\sum_vc_v^2$ this yields $J(\bm c)^2\ge J_0^2$, and $J(\bm c)\ge0$. Equality cases: $\vartheta^\star_v=c_v/\varsigma_v^2$ is strictly increasing in $c_v$, so the gap formula vanishes iff $c_v$ is constant; and $\bm c\propto\vartheta^\star$ iff $\varsigma_v^2$ is constant where $c_v\neq0$.
 \end{proof}
 \noindent The gain of signing is the \emph{resolution} of the scores within a node's edges. A calibrator that cannot tell a node's edges apart gives no gain and no loss.
 
 \begin{theorem}[What the calibration strength recovers]\st{proved, checked}\label{thm:eta}
-Let $\hat c_v=1-2\qh_{uv}$ be arbitrary scores, $\vartheta_\eta=\bm1-2\eta\qh=(1-\eta)\bm1+\eta\hat{\bm c}$ the draft's weights, and $\rho_u$ the $\varsigma^2$-weighted correlation between $\hat c_v$ and $\vartheta^\star_v$ over the edges of $u$. Then $\sup_{\eta\ge0}J(\vartheta_\eta)\ge J_0$ always, with strict inequality iff $\rho_u>0$, and whenever $\rho_u\ge0$ and $\sum_vc_v>0$,
+Let $\hat c_v=1-2\qh_{uv}$ be arbitrary scores, $\vartheta_\eta=\bm1-2\eta\qh=(1-\eta)\bm1+\eta\hat{\bm c}$ the draft's weights, and $\rho_u$ the $\varsigma^2$-weighted correlation between $\hat c_v$ and $\vartheta^\star_v$ over the edges of $u$. Then $\sup_{\eta\ge0}J(\vartheta_\eta)\ge J_0$ always. If $\sum_vc_v>0$, the inequality is strict iff $\rho_u>0$, and for $\rho_u\ge0$
 \[
 \sup_{\eta\ge0}J(\vartheta_\eta)^2=J_0^2+\rho_u^2\,\bigl[(J^\star)^2-J_0^2\bigr].
 \]
+The supremum is attained at $\eta^\star_u=\beta/(\alpha+\beta)$, where $\beta=\ip{\hat{\bm c}'}{\vartheta^\star}/\ip{\hat{\bm c}'}{\hat{\bm c}'}$, $\alpha=\bar\vartheta^\star-\beta\,\bar{\hat c}$, $\hat{\bm c}'=\hat{\bm c}-\bar{\hat c}\,\bm1$ and bars are $\varsigma^2$-weighted means. It lies in $[0,1]$ iff $\alpha\ge0$.
 \end{theorem}
 \begin{proof}
 $\{t\vartheta_\eta:t>0,\eta\ge0\}=\{\alpha\bm1+\beta\hat{\bm c}:\beta\ge0,\alpha+\beta>0\}$. By Theorem~\ref{thm:transfer}, the supremum of $J^2$ over $\mathrm{span}\{\bm1,\hat{\bm c}\}$ is $\|\bm\mu\|^2$ times the squared $\varsigma$-norm of the projection of $\vartheta^\star$, which splits orthogonally into the component along $\bm1$ (giving $J_0^2$) and along the centered $\hat{\bm c}$ (giving $\rho_u^2$ times the centered norm of $\vartheta^\star$). The projection has $\beta\ge0$ iff $\rho_u\ge0$ and then $\alpha+\beta\ge\bar\vartheta^\star>0$.
 \end{proof}
-\noindent This sharpens the draft's Corollary~3 and Theorem~3(d): a single $\eta$ recovers the fraction $\rho_u^2$ of the attainable gain, it recovers all of it iff the reliability curve is affine, and it cannot fall below BWGNN at the population level because $\eta=0$ is in the family. With one global $\eta$ the per-node statement is an upper bound.
+\noindent This sharpens the draft's Corollary~3 and Theorem~3(d): a single $\eta$ recovers the fraction $\rho_u^2$ of the attainable gain, it recovers all of it iff the reliability curve is affine, and it cannot fall below BWGNN at the population level because $\eta=0$ is in the family. With one global $\eta$ the per-node statement is an upper bound. Corollary~6(iii) of the paper picks one global strength by least squares on the Brier score; Theorem~\ref{thm:eta} says what any single strength can recover at a node.
+
+\noindent\textbf{Two limits of the statement.} (a) If $\sum_vc_v\le0$ the unsigned aggregate is on the wrong side, and a large $\eta$, which turns every weight negative, improves on $J_0$ even when $\rho_u\le0$. The ``iff'' therefore needs $\sum_vc_v>0$. (b) The implementation keeps $\eta$ in $[0,1]$. In the random design of \texttt{check\_interface.py}, $\eta^\star_u>1$ at 515 of the 1{,}780 nodes with $\sum_vc_v>0$ and $\rho_u>0$, at a mean cost of 6\% of the attainable gain at those nodes. Proposition~1 holds for every $\eta\ge0$, so the range can be widened.
+
+\paragraph{Setting $\eta$.} Training does not select $\eta$. In the probe of Nov~25 (Amazon and YelpChi, shipped splits 0--4, starts $0.2$, $0.5$ and $0.8$; \texttt{theory-phase1/learn\_eta\_vs\_fixed\_eta.md}, Section~8) the learned value ended at $0.21/0.52/0.81$ on Amazon and $0.22/0.55/0.81$ on YelpChi. One epoch moves $\eta$ by at most $0.0025$, the model is selected after 8 to 17 epochs, the gradient in $\eta$ falls with the training loss, and the weights adapt to whatever $\eta$ is current. Oracle scores, a tenfold step on $\eta$, 1000 labels and a low-pass-only head do not change this. The path from the node loss to $\eta$ is the last feedback path of the draft, and it carries no signal. The open-loop design closes it: $\eta$ is computed in Phase~1 (the least-squares slope of Corollary~6(iii) on cross-fitted doubly-labeled edges) or selected on a grid (Proposition~\ref{prop:grid}), and the operator is fixed before Phase~2 starts. Theorem~\ref{thm:eta} then states what that one number is worth.
 
 \begin{proposition}[Variance-aware weights]\st{proved}\label{prop:kappa}
 The weights $W_{uv}=\tilde A_{uv}\,\hat c_{uv}/(1+\kappa(1-\hat c_{uv}^2))$, $\kappa\ge0$, contain the optimal aggregator of Theorem~4 for every signal level ($\kappa=\|\bm\mu\|^2/\sigma^2$), reduce to the soft signs at $\kappa=0$, satisfy $|W_{uv}|\le1$ and $W_{uu}=1$, and therefore keep Proposition~1 (spectral validity).
@@ -119,6 +125,7 @@ Theorems~\ref{thm:transfer}--\ref{thm:eta} need Assumption~2: given the scores, 
 \begin{proposition}[Containment]\st{proved}\label{prop:contain}
 At $\eta=0$, $\bm W^{(0)}=\tilde{\bm A}$ and $\bm L_0$ is the unsigned operator. Hence the unsigned model with the same readout is a member of the ESO-GAD family for every score vector, and the best-in-family empirical and population risks are at most those of that model.
 \end{proposition}
+\noindent Containment is a property of the family. Gradient training started at $\eta=0.5$ does not reach its best member (paragraph ``Setting $\eta$''), so the comparison with BWGNN has to be made by explicit selection (Proposition~\ref{prop:grid}) or by the fallback (Theorem~\ref{thm:fallback}).
 
 \begin{proposition}[Exact lift test]\st{proved}\label{prop:lift}
 Let $s_u$ be the mean cross-fitted score on the edges of a labeled node $u$, computed so that no score of an edge at $u$ depends on $y_u$ (Proposition~3 of the draft with the cross-fold rule). Let $D$ be the difference of the means of $s_u$ over labeled anomalies and labeled normal nodes, and $p$ its one-sided permutation $p$-value. If the scores carry no information about node class (the $s_u$ are exchangeable across the labeled nodes), then $\Pr[p\le\alpha]\le\alpha$. The rule ``use $\eta>0$ only if $p\le\alpha$'' therefore signs an uninformative graph with probability at most $\alpha$.
@@ -138,9 +145,9 @@ $d_i\in[-1,1]$ are i.i.d.\ with mean $R(f_0)-R(f_1)$. If that mean is $\le0$, Ho
 If $\hat\eta$ minimizes the certification-set loss over a grid of $G$ values containing $0$, then with probability at least $1-\delta$, $R(f_{\hat\eta})\le\min_{\eta}R(f_\eta)+\sqrt{2\log(2G/\delta)/n}\le R(f_0)+\sqrt{2\log(2G/\delta)/n}$.
 \end{proposition}
 \begin{remark}[What these guarantees are worth]
-Theorem~\ref{thm:fallback} is distribution-free and holds for any Phase~1, but at GADBench's budget it has little power: $n=100$, $\delta=0.1$ gives $\varepsilon_n=0.21$, and for a ranking loss the effective sample is the 20 anomalies. It certifies the direction (``not worse than BWGNN with probability $1-\delta$'') and will often return BWGNN. An empirical-Bernstein radius helps when the two models agree on most nodes. The lift test of Proposition~\ref{prop:lift} has far more power because each $s_u$ averages many edges. For stratified label sets, apply the bounds per class and combine with the class prior. Use labels that were not used for early stopping or tuning of either model.
+Theorem~\ref{thm:fallback} is distribution-free and holds for any Phase~1, but at GADBench's budget it has little power: $n=100$, $\delta=0.1$ gives $\varepsilon_n=0.21$, and for a ranking loss the effective sample is the 20 anomalies. It certifies the direction (``not worse than BWGNN with probability $1-\delta$'') and will often return BWGNN. An empirical-Bernstein radius helps when the two models agree on most nodes. The lift test of Proposition~\ref{prop:lift} has far more power because each $s_u$ averages many edges. For stratified label sets, apply the bounds per class and combine with the class prior. Use labels that were not used for early stopping or tuning of either model; GADBench's 100 validation labels are all used for early stopping, and a certification set of 50 has $\varepsilon_n=0.30$ at $\delta=0.1$. The lift test detects information about the node class. By Corollary~\ref{cor:echo} such information can be pure echo, so passing the test does not imply a gain from signing: only Theorem~\ref{thm:fallback} covers scores that are informative about the class and still do not help.
 \end{remark}
-\noindent\textbf{The guarantee stack.} Structural: BWGNN is in the family (N\ref{prop:contain}). Model-based: the population-optimal $\eta$ never loses and recovers $\rho_u^2$ of the gain (N\ref{thm:dominance}, N\ref{thm:eta}); endpoint-only scores neither help nor inform (N\ref{cor:echo}). Statistical: an uninformative Phase~1 is rejected with probability $1-\alpha$ (N\ref{prop:lift}); a harmful one is deployed with probability at most $\delta$ (N\ref{thm:fallback}).
+\noindent\textbf{The guarantee stack.} Structural: BWGNN is in the family (\ref{prop:contain}). Model-based: the population-optimal $\eta$ never loses and recovers $\rho_u^2$ of the gain (\ref{thm:dominance}, \ref{thm:eta}); endpoint-only scores neither help nor inform (\ref{cor:echo}). Statistical: an uninformative Phase~1 is rejected with probability $1-\alpha$ (\ref{prop:lift}); a harmful one is deployed with probability at most $\delta$ (\ref{thm:fallback}).
 
 %======================================================================
 \section{Toy evidence}
@@ -158,14 +165,15 @@ Local chart + edge covariate & .956 & .782 & Chart coords, signed (chart scores)
 Oracle chart, constant $\bm C$ & .917 & .682 & Chart coords, signed (chart + covariate) & \textbf{.991} & \textbf{.936}\\
  & & & Chart coords, oracle signs & 1.000 & 1.000\\\bottomrule
 \end{tabular}\end{center}
-\noindent Reading: (1) the chart is far better than the one-hop descriptor when the normal data has local structure, by construction of the toy; (2) most of its value reaches Phase~2 as \emph{node coordinates}; (3) signing with endpoint-only scores adds nothing, as Corollary~\ref{cor:echo} predicts; (4) signing helps once an edge-specific covariate enters the compatibility prior; (5) on raw features the signed channels are confounded by the varying origin (signed with the covariate: $.755$ / $.247$), so the chart coordinates must be passed to Phase~2. The covariate in the toy is synthetic and strong; whether real descriptors play that role is an empirical question.
+\noindent Reading: (1) the chart is far better than the one-hop descriptor when the normal data has local structure, by construction of the toy; (2) most of its value reaches Phase~2 as \emph{node coordinates}; (3) signing with endpoint-only scores adds nothing, as Corollary~\ref{cor:echo} predicts; (4) signing helps once an edge-specific covariate enters the compatibility prior; (5) on raw features the signed channels are confounded by the varying origin (signed with the covariate: $.755$ / $.247$), so the chart coordinates must be passed to Phase~2. The covariate in the toy is synthetic and strong; whether real descriptors play that role is an empirical question. Alone it separates heterophilic from homophilic edges with AUROC $\Phi(\kappa/\sqrt2)=0.92$ ($\kappa=2$ in \texttt{toy\_chart\_em.py}), so the last signed row is mostly the covariate. The table cannot be reproduced in this repository yet: the script imports a module \texttt{toy} (\texttt{make\_graph}, \texttt{signed\_op}, \texttt{phase2}) that was not carried over.
 
 \section{Changes to the paper}
 \begin{itemize}
-\item Phase~1 section: local chart model, Theorem~N\ref{thm:chart}, estimation; the one-hop descriptor becomes a baseline.
-\item New subsection ``What a sign can carry'': Theorem~N\ref{thm:echo}, Corollary~N\ref{cor:echo}. Replace the independence clause of Assumption~1 by an explicit statement of the two regimes.
-\item Theory section: add N\ref{thm:transfer}--N\ref{thm:eta} after Theorem~4; Corollary~3 and Theorem~3(d) become special cases.
-\item New subsection ``Relation to the unsigned backbone'': N\ref{prop:contain}--N\ref{prop:grid}.
+\item Phase~1 section: local chart model, Theorem~\ref{thm:chart}, estimation; the one-hop descriptor becomes a baseline.
+\item New subsection ``What a sign can carry'': Theorem~\ref{thm:echo}, Corollary~\ref{cor:echo}. Replace the independence clause of Assumption~1 by an explicit statement of the two regimes.
+\item Theory section: add \ref{thm:transfer}--\ref{thm:eta} after Theorem~4; Corollary~3 and Theorem~3(d) become special cases. State \ref{thm:transfer} next to Theorem~8 (same identity, posterior reference) and \ref{thm:eta} next to Corollary~6(iii).
+\item Operator section: $\eta$ is computed in Phase~1 or selected on a grid. Remove ``learnable'' and the sentences that say training finds the reliability slope.
+\item New subsection ``Relation to the unsigned backbone'': \ref{prop:contain}--\ref{prop:grid}.
 \item Conclusion: the frozen calibrator is again a deliberate choice; the joint-training remark can go.
 \end{itemize}
 \end{document}

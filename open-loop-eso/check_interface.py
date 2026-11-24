@@ -54,3 +54,32 @@ t = np.concatenate([(yu != yv)[i::4] for i in range(4)])
 odds = 2*P[1]*np.cosh((lu-lv)/2)/(P[0]*np.exp((lu+lv)/2) + P[3]*np.exp(-(lu+lv)/2)); q = odds/(1+odds)
 b = np.digitize(q, np.quantile(q, np.linspace(0, 1, 11))[1:-1])
 print("generalized Thm A (node-wise charts) ECE:", round(sum(abs(q[b == i].mean()-t[b == i].mean())*(b == i).mean() for i in range(10)), 5))
+
+# ---- checks added on Nov 25, 2026 (limits of N6 and N7) ----
+# N6: J* = J(c) does not need constant c; hard signs (c in {+1, -1, 0}) are enough. J* = J(1) does need it.
+c = np.array([1, 1, -1, -1, -1, 0.0]); vs = 1 + (1-c**2)
+print("N6, c in {+1,-1,0}: J* - J(c) =", J(c/vs, c, 1, 1) - J(c, c, 1, 1), "| J(c) - J(1) =", round(J(c, c, 1, 1) - J(np.ones(6), c, 1, 1), 3))
+# N7: (i) with sum c <= 0 the unsigned operator can be beaten although rho <= 0 (a large eta flips every weight);
+#     (ii) with sum c > 0 and rho > 0, how often the best eta is above 1, the top of the implemented range.
+cnt = dict(neg=0, neg_viol=0, pos=0, above1=0); lost = []
+etas = np.linspace(0, 60, 60001)
+for trial in range(4000):
+    d = rng.integers(5, 40); mu2 = rng.choice([0.01, 0.25, 1.0, 4.0])
+    p = rng.beta(2.0, 0.6, d) if trial % 2 else rng.beta(0.6, 2.0, d)     # odd trials: mostly heterophilic edges
+    c = 1-2*p; c[0] = 1.0; vs = 1 + mu2*(1-c**2); ths = c/vs
+    qh = rng.random(d) if trial % 3 == 0 else np.clip(p**rng.uniform(0.5, 2) + rng.normal(0, 0.15, d), 0, 1)
+    qh[0] = 0; ch = 1-2*qh
+    ip = lambda f, g: (vs*f*g).sum(); one = np.ones(d); m = lambda f: ip(f, one)/ip(one, one)
+    chp, tsp = ch - m(ch), ths - m(ths); rho = ip(chp, tsp)/np.sqrt(ip(chp, chp)*ip(tsp, tsp))
+    TH = 1 - 2*etas[:, None]*qh[None]; Je = np.sqrt(mu2)*(TH@c)/np.sqrt((TH**2)@vs)
+    if c.sum() <= 0:
+        cnt['neg'] += 1; cnt['neg_viol'] += int(rho <= 0 and Je.max() > Je[0] + 1e-6)
+    elif rho > 0:
+        cnt['pos'] += 1
+        beta = ip(chp, ths)/ip(chp, chp); alpha = m(ths) - beta*m(ch); eta_star = beta/(alpha + beta)
+        assert abs(J((1-eta_star)*one + eta_star*ch, c, 1, mu2) - Je.max()) < 1e-3*abs(Je.max()) or eta_star > 60
+        if eta_star > 1:
+            cnt['above1'] += 1; lost.append((Je.max()**2 - Je[etas <= 1].max()**2)/(Je.max()**2 - Je[0]**2))
+print(f"N7, sum c <= 0: {cnt['neg']} nodes, of which rho <= 0 and still sup_eta J > J(1): {cnt['neg_viol']}")
+print(f"N7, sum c > 0 and rho > 0: {cnt['pos']} nodes, best eta above 1 in {cnt['above1']}; "
+      f"share of the attainable gain lost with eta capped at 1, mean over those: {np.mean(lost):.3f}")
