@@ -3,13 +3,27 @@
 One trial = Phase 1 (cross-fitted edge calibration, frozen) + Phase 2 (signed
 Beta-wavelet model with early stopping on validation AUPRC). The default
 configuration is the paper's: P=2, hidden 64, K=5, alpha=0.01, the edge target
-of Sec. 4.1 (one loss over E_2 and E_1, BCE + Brier without class weight), a
-learned eta started at 0.5.
+of Sec. 4.1 (one loss over E_2 and E_1, BCE + Brier without class weight).
+
+The calibration strength eta is a fixed hyperparameter (since Nov 25 2026;
+theory-phase1/learn_eta_vs_fixed_eta.md, Section 8: the learned eta stays at
+its start value). Three modes:
+
+    default       Phase 2 is trained once per value of --eta_grid
+                  (0, 0.25, 0.5, 0.75, 1), each run from the same seed, with
+                  the same frozen scores, split and settings, and the value
+                  with the best validation AUPRC is reported. Ties go to the
+                  smaller eta. eta = 0 is the unsigned backbone (BWGNN's
+                  operator in this code). Test labels play no part.
+    --fix_eta     one fixed value, --eta_init
+    --learn_eta   the earlier behaviour: eta trained with the node loss from
+                  --eta_init (kept as an ablation)
 
 Examples:
-    python main_gadbench.py --dataset amazon --trials 0                 # one split
+    python main_gadbench.py --dataset amazon --trials 0                 # one split, eta selected on validation
     python main_gadbench.py --dataset all --out runs/default.jsonl      # 7 datasets x 10 splits
     python main_gadbench.py --dataset yelp --fix_eta --eta_init 0       # the unsigned backbone in the same code
+    python main_gadbench.py --dataset yelp --learn_eta                  # learned eta, started at 0.5
     python main_gadbench.py --dataset yelp --variant prune --tau 0.5
     python main_gadbench.py --dataset yelp --q_mode oracle --fix_eta --eta_init 1 --analyze
 
@@ -53,8 +67,12 @@ def build_parser():
     p.add_argument('--lr', type=float, default=0.01)
     p.add_argument('--lambda_g', type=float, default=0.01, help='Weight alpha of the gate KL term')
     p.add_argument('--gate_mode', type=str, default='learnable', choices=('learnable', 'uniform'))
-    p.add_argument('--eta_init', type=float, default=0.5)
-    p.add_argument('--fix_eta', action='store_true', help='Keep eta fixed at --eta_init')
+    p.add_argument('--eta_grid', type=str, default='0,0.25,0.5,0.75,1',
+                   help='Values of eta compared on validation AUPRC (the default mode); 0 is the unsigned backbone')
+    p.add_argument('--eta_init', type=float, default=0.5, help='The value of --fix_eta, or the start of --learn_eta')
+    p.add_argument('--fix_eta', action='store_true', help='Keep eta fixed at --eta_init (no grid)')
+    p.add_argument('--learn_eta', action='store_true',
+                   help='Train eta with the node loss from --eta_init (the behaviour before Nov 25 2026; ablation)')
     p.add_argument('--eta_max', type=float, default=1.0, help='Upper end of the range of a learned eta')
     p.add_argument('--eta_lr', type=float, default=None, help='Separate learning rate for eta')
     p.add_argument('--variant', type=str, default='sign', choices=VARIANTS)
@@ -88,6 +106,21 @@ def default_config(**overrides):
             raise AttributeError('unknown option {!r}'.format(k))
         setattr(cfg, k, v)
     return cfg
+
+
+def eta_mode(cfg):
+    """'grid' (default), 'fixed' or 'learned'. train_node_model itself only
+    reads cfg.fix_eta and cfg.eta_init; the grid lives in select_eta."""
+    if cfg.fix_eta and cfg.learn_eta:
+        raise ValueError('--fix_eta and --learn_eta exclude each other')
+    return 'learned' if cfg.learn_eta else ('fixed' if cfg.fix_eta else 'grid')
+
+
+def parse_eta_grid(spec):
+    grid = sorted({float(x) for x in str(spec).split(',') if x.strip() != ''})
+    if not grid or min(grid) < 0:
+        raise ValueError('--eta_grid needs non-negative values')
+    return grid
 
 
 def parse_trials(spec):
@@ -228,8 +261,46 @@ def train_node_model(graph, labels, masks, q, cfg, device, return_model=False, l
     return result
 
 
+def select_eta(graph_dev, labels_dev, masks, q, cfg, seed, device, grid=None, return_model=False):
+    """Phase 2 once per eta of the grid, eta fixed, everything else identical:
+    the same frozen scores q, split, architecture and settings, and the same
+    seed set before every run (so all members share their initial weights).
+    The member with the best validation AUPRC is returned; a tie goes to the
+    smaller eta, so the unsigned backbone wins when signing shows no gain on
+    validation. Only training labels (loss) and validation labels (early
+    stopping, selection) are used; each member's test scores are those at its
+    own best validation epoch and are recorded, not consulted.
+
+    Returns the selected member's result with 'eta_selected', 'eta_mode' and
+    'grid' (one entry per eta: val, test, epoch, timing) added."""
+    grid = parse_eta_grid(cfg.eta_grid) if grid is None else sorted(grid)
+    members, chosen, chosen_model = [], None, None
+    for eta in grid:
+        member_cfg = argparse.Namespace(**vars(cfg))
+        member_cfg.fix_eta, member_cfg.learn_eta, member_cfg.eta_init = True, False, float(eta)
+        gadbench.set_seed(seed)
+        out = train_node_model(graph_dev, labels_dev, masks, q, member_cfg, device, return_model=return_model)
+        r, model = out if return_model else (out, None)
+        members.append(r)
+        if chosen is None or r['val']['AUPRC'] > chosen['val']['AUPRC']:
+            chosen, chosen_model = r, model
+    result = dict(chosen)
+    result['eta_mode'] = 'grid'
+    result['eta_selected'] = chosen['eta']
+    result['grid'] = [{'eta': m['eta'], 'val': m['val'], 'test': m['test'], 'epoch': m['epoch'],
+                       'epochs_run': m['epochs_run'], 'r_minus': m['r_minus'], 'gate': m['gate'],
+                       'train_time_s': m['train_time_s']} for m in members]
+    result['train_time_s'] = sum(m['train_time_s'] for m in members)
+    result['epochs_run'] = sum(m['epochs_run'] for m in members)
+    result['time_per_epoch_s'] = result['train_time_s'] / max(result['epochs_run'], 1)
+    if return_model:
+        return result, chosen_model
+    return result
+
+
 def run_trial(graph, labels, masks, cfg, seed, device, known=None, return_model=False):
-    """graph, labels and masks may live on any device; they are moved to `device`."""
+    """graph, labels and masks may live on any device; they are moved to `device`.
+    In the default mode Phase 1 runs once and Phase 2 once per eta of the grid."""
     gadbench.set_seed(seed)
     if device.type == 'cuda':
         torch.cuda.reset_peak_memory_stats(device)
@@ -239,8 +310,13 @@ def run_trial(graph, labels, masks, cfg, seed, device, known=None, return_model=
     q, edge_diag, extras = calibrate(graph, labels.cpu(), masks[0].cpu(), cfg, seed, device, known)
     phase1 = time.time() - t0
 
-    out = train_node_model(graph_dev, labels_dev, masks, q, cfg, device, return_model=return_model)
+    mode = eta_mode(cfg)
+    if mode == 'grid':
+        out = select_eta(graph_dev, labels_dev, masks, q, cfg, seed, device, return_model=return_model)
+    else:
+        out = train_node_model(graph_dev, labels_dev, masks, q, cfg, device, return_model=return_model)
     result, model = out if return_model else (out, None)
+    result['eta_mode'] = mode
     result.update({'seed': seed, 'phase1_time_s': phase1, 'edge': edge_diag,
                    'num_edges': graph.num_edges(),
                    'peak_gpu_gb': torch.cuda.max_memory_allocated(device) / 2 ** 30 if device.type == 'cuda' else 0.0})
@@ -264,12 +340,21 @@ def summarize(results):
     return out
 
 
+def grid_member(result, eta):
+    """The entry of one eta in a grid-mode result (None if it was not run)."""
+    for m in result.get('grid', ()):
+        if abs(m['eta'] - eta) < 1e-9:
+            return m
+    return None
+
+
 def main():
     cfg = build_parser().parse_args()
     device = torch.device(cfg.device or ('cuda' if torch.cuda.is_available() else 'cpu'))
     names = gadbench.DATASETS if cfg.dataset == 'all' else cfg.dataset.split(',')
     trials = parse_trials(cfg.trials)
     config = {k: v for k, v in vars(cfg).items() if k not in ('out', 'save_q', 'device')}
+    config['eta_mode'] = eta_mode(cfg)
     print(config)
 
     for name in names:
@@ -289,6 +374,10 @@ def main():
                       100 * result['test']['RecK'], 100 * result['val']['AUPRC'], result['epoch'],
                       result['epochs_run'], result['eta'], result['r_minus'], result['phase1_time_s'],
                       result['train_time_s'], result['time_per_epoch_s'], result['peak_gpu_gb']), flush=True)
+            if 'grid' in result:
+                print('    eta selected on validation: {:g} | by eta (val AUPRC -> test AUPRC): {}'.format(
+                    result['eta_selected'], ', '.join('{:g}: {:.2f} -> {:.2f}'.format(
+                        m['eta'], 100 * m['val']['AUPRC'], 100 * m['test']['AUPRC']) for m in result['grid'])), flush=True)
             if cfg.out:
                 os.makedirs(os.path.dirname(os.path.abspath(cfg.out)), exist_ok=True)
                 with open(cfg.out, 'a') as f:
@@ -300,6 +389,14 @@ def main():
         s = summarize(results)
         print('{} over {} trial(s): AUROC {:.2f} +- {:.2f}  AUPRC {:.2f} +- {:.2f}  RecK {:.2f} +- {:.2f}'.format(
             name, len(results), *s['AUROC'], *s['AUPRC'], *s['RecK']), flush=True)
+        if all(grid_member(r, 0.0) is not None for r in results):
+            base = summarize([grid_member(r, 0.0) for r in results])
+            picks = [r['eta_selected'] for r in results]
+            print('{}: eta = 0 (unsigned): AUROC {:.2f} +- {:.2f}  AUPRC {:.2f} +- {:.2f} | selected minus eta = 0: '
+                  'AUROC {:+.2f}  AUPRC {:+.2f} | selected eta: {}'.format(
+                      name, *base['AUROC'], *base['AUPRC'], s['AUROC'][0] - base['AUROC'][0],
+                      s['AUPRC'][0] - base['AUPRC'][0],
+                      ', '.join('{:g} x{}'.format(e, picks.count(e)) for e in sorted(set(picks)))), flush=True)
 
 
 if __name__ == '__main__':

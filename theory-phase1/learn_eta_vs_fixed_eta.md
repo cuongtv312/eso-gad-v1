@@ -269,3 +269,34 @@ The distance between the grid minimiser and the current $\eta$ falls from 0.31 a
 Two datasets, five shipped splits, one seed per split. Runs are not bit-reproducible on the GPU: the default condition was run twice and the Amazon mean from start 0.2 was 0.209 and 0.230. The oracle operator reveals the class through the neighborhood's net sign, so its AUPRC is a ceiling. Only one larger learning rate (0.1) was tried. The class-wise gradients come from the second run (`probe_followup.jsonl`).
 
 Output: `output/phase1/eta_probe/probe.jsonl`, `probe_followup.jsonl` and the two logs. Re-print the tables with `python eta_learning_probe.py --summarize <file>`.
+
+## 9. η as a fixed hyperparameter selected on validation: the grid of Nov 25
+
+Since Nov 25 the pipeline no longer learns $\eta$ by default. `main_gadbench.py` runs Phase 1 once per split and Phase 2 once per $\eta\in\{0, 0.25, 0.5, 0.75, 1\}$ with $\eta$ fixed, from the same seed and with the same frozen scores, split, architecture and settings. The $\eta$ with the best validation AUPRC is reported; a tie goes to the smaller $\eta$. $\eta=0$ is the unsigned backbone. Test labels only score the finished models (checked on the synthetic graph: flipping every test label leaves the selection unchanged). `--fix_eta` gives one value, `--learn_eta` the earlier behaviour.
+
+Run with `run_eta_grid.py` on six datasets (no T-Finance), the 10 shipped splits, paper's calibrator. Scores in percent, mean ± population standard deviation over splits; Δ is paired, selected minus $\eta=0$.
+
+| Dataset | $\eta=0$: AUROC | $\eta=0$: AUPRC | Selected: AUROC | Selected: AUPRC | Δ AUROC | Δ AUPRC | AUPRC wins / ties / losses | Wilcoxon p | Selected $\eta$ (count) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Reddit | 57.87 ± 4.16 | 4.20 ± 0.54 | 57.35 ± 3.88 | 4.21 ± 0.63 | −0.51 | +0.01 | 4 / 3 / 3 | 0.87 | 0 ×3, 0.5 ×2, 0.75 ×2, 1 ×3 |
+| Weibo | 97.90 ± 1.36 | 89.57 ± 2.73 | 97.49 ± 1.50 | 88.83 ± 2.66 | −0.41 | −0.74 | 1 / 5 / 4 | 0.08 | 0 ×5, 0.25 ×1, 0.5 ×3, 1 ×1 |
+| Amazon | 91.83 ± 2.07 | 81.67 ± 2.67 | 92.16 ± 1.53 | 82.29 ± 1.56 | +0.33 | +0.62 | 4 / 3 / 3 | 0.61 | 0 ×3, 0.25 ×1, 0.5 ×1, 0.75 ×3, 1 ×2 |
+| YelpChi | 64.74 ± 3.51 | 24.37 ± 2.65 | 64.24 ± 2.97 | 23.85 ± 2.50 | −0.50 | −0.52 | 6 / 1 / 3 | 0.95 | 0 ×1, 0.25 ×2, 0.5 ×1, 0.75 ×2, 1 ×4 |
+| Tolokers | 70.50 ± 2.37 | 38.66 ± 2.12 | 69.97 ± 2.72 | 37.84 ± 2.75 | −0.53 | −0.82 | 1 / 4 / 5 | 0.07 | 0 ×4, 0.25 ×1, 0.5 ×1, 0.75 ×2, 1 ×2 |
+| Questions | 62.11 ± 4.81 | 6.96 ± 1.24 | 61.91 ± 3.48 | 6.77 ± 1.24 | −0.20 | −0.20 | 3 / 1 / 6 | 0.37 | 0 ×1, 0.5 ×4, 0.75 ×1, 1 ×4 |
+
+A tie is a split where $\eta=0$ was selected. Over the 60 splits: mean Δ AUPRC −0.27, 19 wins, 17 ties, 24 losses.
+
+What the run shows:
+
+- **No dataset shows a significant gain over $\eta=0$.** Amazon is the only one with a positive mean (+0.62, p = 0.61). Weibo and Tolokers lose 0.7 to 0.8 points (p = 0.08 and 0.07).
+- **The validation gain does not carry to the test set.** The best signed value beats $\eta=0$ on validation by 2.5 to 3.4 points on Reddit, YelpChi, Tolokers and Questions, and by −1.4 to +0.05 on the test set. With 100 validation nodes (20 anomalies) and five candidates, the maximum is mostly selection noise: the spread of validation AUPRC over splits is 7 to 14 points on those four datasets.
+- **One $\eta$ per dataset** (best mean validation AUPRC over the 10 splits) returns $\eta=0$ on Weibo, Tolokers and Questions, $\eta=1$ on Amazon (+0.50, p = 0.70) and YelpChi (+0.94, p = 0.32), and 0.75 on Reddit (−0.04).
+- **Signing hurts on Weibo at large $\eta$**: test AUPRC 89.6 at $\eta=0$, 90.5 at 0.25, 77.9 at 0.75 and 79.6 at 1. Validation sees this (0.75 is never selected, 1 once).
+- **Against the learned $\eta$** (same scores and seed, ends at 0.49 to 0.52): selected minus learned is between −0.25 and +0.67 in AUPRC, no p below 0.16. The learned model is the $\eta=0.5$ member up to GPU noise.
+
+Reading: the change does what was asked and removes the start-value artefact, but with the current calibrator it does not turn into a gain. This is outcome B of A4 in `open-loop-eso/todo_open_loop.md` for the validation rule: with these scores $\eta$ is not worth a parameter, and per-split selection on 100 validation labels costs a little where signing has nothing to give. A selection rule that defaults to $\eta=0$ unless the evidence is clear (the default-to-BWGNN rule of the open-loop note) would have avoided the losses on Weibo and Tolokers; it is not implemented.
+
+Limits: the $\eta=0$ rows are the unsigned backbone of this code on the symmetrized graphs, not the published BWGNN numbers (Weibo here 89.6, GADBench 80.6 on the directed file). One seed per split. T-Finance not run.
+
+Cost: 8.1 minutes of training (0.13 GPU-hours) for 60 splits × 6 Phase 2 runs; Phase 1 0.7 to 4.9 s and the whole grid 1.8 to 7.7 s per split; peak 4.4 GB (Amazon). Output: `output/phase1/eta_grid/` (`<dataset>.jsonl` with every member of every split, `summary.md`, `summary.json`, `run.log`).
