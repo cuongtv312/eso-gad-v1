@@ -1,0 +1,106 @@
+# TODO: ESO-GAD without the feedback loop
+
+Design: Phase 1 = local-chart latent edge model; Phase 2 = signed operator with BWGNN (`eta = 0`) as certified fallback; nothing flows back.
+Theory: `notes/open_loop_theory.tex` (results N1–N12).
+
+This list supersedes `notes/todo.md`. Still valid from the old list: **F1** (signature field), **F2.1** (calibrator validation), **F2.2** (node-classifier control). No longer needed: **F2.3–F2.5** (frustrated/cut split, consensus preview), which only served the loop.
+
+---
+
+## A. Decide first (cheap, on the current code, no new model)
+
+These three decide what the paper can claim. Run on Amazon, YelpChi, Tolokers, Questions; 10 splits.
+
+- [ ] **A1. Carrier control.** Train BWGNN with one extra input feature per node: the mean cross-fitted score on its edges, `s_u`. Compare with ESO-GAD.
+  - If BWGNN + `s_u` matches ESO-GAD: the current gain is carried node evidence, not a sign effect (Corollary N4). The paper must say so and the new Phase 1 has to supply edge-specific information.
+  - If ESO-GAD is clearly better: signing does real work; report the control in the main text.
+- [ ] **A2. Edge-specific information inventory.**
+  - [ ] Check whether the loader keeps relation ids for Amazon and YelpChi; if so, record per-relation edge heterophily.
+  - [ ] Descriptor-block ablation of the current calibrator: endpoint-feature block only, structural block only, both. Edge AUROC / AUPRC / Brier on E0 with oracle labels.
+  - [ ] Within-node resolution: variance of `q_hat` over each node's edges, by class. (Theorem N6: zero resolution means zero gain.)
+- [ ] **A3. Lift test (Prop. N10)** on the current scores: permutation p-value of `mean s_u (labeled anomalies) - mean s_u (labeled normal)` per split. Uses only training labels and cross-fitted scores.
+- [ ] Carry over F1 (does a local signature differ from the global one?) and F2.1–F2.2 from the old list.
+
+**Decision after A:**
+| A1 | A2 | Action |
+|---|---|---|
+| signing does real work | structural block or relations informative | Build B–D as planned |
+| carrier only | structural block or relations informative | Build B–D; lead with covariate-dependent compatibility |
+| carrier only | nothing edge-specific | Reframe: chart coordinates as the contribution, signing as optional; reconsider the title claim |
+
+---
+
+## B. Theory
+
+- [ ] Check N5–N7 against the appendix proof of Theorem 4: same conditioning, same definition of `c_v`, self-loop handled the same way.
+- [ ] Write the general-SNR statement of N7 with a single global `eta` (sum over nodes), or state it per node as an upper bound.
+- [ ] Decide how Assumption 1's independence clause is reworded; add the two-regime remark (coupling part under Assumption 2, echo part under Corollary N4).
+- [ ] Split-feature construction: state the block-independence condition precisely (whitened coordinates).
+- [ ] Stratified version of N11 (per-class bounds combined with the class prior); empirical-Bernstein radius.
+- [ ] Optional: consistency of the chart estimates (ball size against `d` and `k`), and of the GLS estimate of `delta` from 20 anomalies.
+- [ ] Renumber into the draft; Corollary 3 and Theorem 3(d) become corollaries of N7.
+
+---
+
+## C. Implementation
+
+### C1. Phase 1: local charts
+- [ ] Reduce features if `d` is large (Weibo 400, Questions 301): PCA to `r <= 32`.
+- [ ] Balls: 2-hop with neighbor sampling (cap 256); fall back to 1-hop on dense graphs.
+- [ ] Per node: robust origin `o_u`; top-`k` local eigenpairs (`k` in {2, 3, 4}); isotropic remainder `s_u^2`; shrink toward the global covariance when the ball has fewer than about `5*r` nodes.
+- [ ] `delta` by GLS from the labeled anomalies **only** (the unsupervised update drifted in the toy).
+- [ ] Node evidence `l_u` (Eq. 1) and chart coordinates `Sigma_u^{-1} (x_u - o_u - delta/2)`.
+- [ ] Sparse graphs (Questions, Reddit): check ball sizes; a kNN-in-feature-space ball is the fallback.
+
+### C2. Phase 1: edge posterior
+- [ ] Compatibility `C_uv = softmax(theta' z_uv + b)` with covariates: relation indicators, Jaccard, common-neighbor count, degree asymmetry, and (if F1 passes) a local signature estimate.
+- [ ] EM over all edges for `(theta, b)` only; labeled endpoints clamped; node-grouped cross-fitting with the cross-fold rule of Proposition 3.
+- [ ] Calibrate `l_u -> alpha*l_u + beta` on held-out labeled nodes; correct `beta` for the 20/80 label ratio (needs an estimate of the anomaly rate).
+- [ ] Output `q_hat = P(an) + P(na)`; keep `P(aa)` for analysis.
+
+### C3. Phase 2
+- [ ] Feed chart coordinates (concatenated with raw features) into the encoder.
+- [ ] Optional: variance-aware weights with a learnable `kappa >= 0` (Prop. N8).
+- [ ] `eta` selection: learned as now, plus a grid `{0, .25, .5, .75, 1}` run for the guarantee.
+- [ ] Fallback rule: lift test (N10) on training labels; certified comparison with BWGNN (N11) on a part of the validation set not used for early stopping.
+- [ ] Make the `eta = 0` member literally BWGNN (same readout) or include BWGNN itself as a candidate.
+
+---
+
+## D. Experiments
+
+### D1. Synthetic (extend the toy)
+- [ ] Rerun the chart toy with the real Phase 2 code.
+- [ ] Sweep covariate strength, chart contrast (origin spread, tangent variance), anomaly rate.
+- [ ] Verify N6–N7 empirically: gain against within-node resolution and against `rho^2`.
+
+### D2. Phase 1 quality (oracle labels for analysis only)
+- [ ] Edge AUROC / AUPRC / Brier / reliability on E0, E1, E2: one-hop MLP, global metric, local chart, local chart + covariates.
+- [ ] Node-XOR control for each.
+- [ ] Coupling share: mean `|c_uv - m_u*m_v|` relative to `|c_uv|` (Theorem N3), per dataset.
+
+### D3. Ablation ladder (same Phase 2 throughout)
+- [ ] BWGNN
+- [ ] BWGNN + chart coordinates
+- [ ] + signed, constant compatibility
+- [ ] + signed, covariate-dependent compatibility
+- [ ] + variance-aware weights
+- [ ] Split-feature variant of the last signed row
+Each step must be justified by its own row; if "BWGNN + chart coordinates" takes most of the gain, the paper says so.
+
+### D4. "Not worse than BWGNN"
+- [ ] Paired comparison with BWGNN per dataset and split: wins / ties / losses, mean difference with a paired test.
+- [ ] How often the lift test and the certified rule select the signed model; resulting performance of the safeguarded method.
+- [ ] Negative control: shuffle `q_hat` across edges; the safeguarded method should return BWGNN.
+
+### D5. Main tables (only after D2–D4)
+- [ ] Baselines to add: RF-Graph, XGB-Graph, PRAT, GREET, a sheaf-diffusion model, BWGNN + `s_u` (A1).
+- [ ] Runtime with Phase 1 chart fitting charged.
+
+---
+
+## E. Risks to watch
+- Chart fitting on sparse or very high-degree graphs (ball size, memory on T-Finance).
+- 20 labeled anomalies for a `d`-dimensional `delta`: reduce dimension first; report sensitivity to the label draw.
+- The certified rule has little power at 100 labels; it will often return BWGNN. Report it as a guarantee, not as the selection mechanism.
+- If A1 shows a carrier effect, the "sign, don't prune" message needs to be narrowed before submission.

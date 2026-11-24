@@ -1,0 +1,171 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.95in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm,booktabs,enumitem,xcolor}
+\usepackage[hidelinks]{hyperref}
+\setlist{itemsep=1pt,topsep=3pt,leftmargin=1.4em}
+% New results are numbered N1, N2, ... to keep them apart from the draft's Theorems 1--7.
+\newtheorem{theorem}{Theorem}\renewcommand{\thetheorem}{N\arabic{theorem}}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}\newtheorem{assumption}{Assumption}\renewcommand{\theassumption}{C}
+\theoremstyle{remark}\newtheorem*{remark}{Remark}
+\newcommand{\qh}{\hat{q}}
+\newcommand{\yb}{\bar{y}}
+\newcommand{\st}[1]{\textup{\textsc{[#1]}}}
+\newcommand{\paa}{\pi^{aa}}\newcommand{\pan}{\pi^{an}}\newcommand{\pnn}{\pi^{nn}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle_{\varsigma}}
+\title{\vspace{-2em}ESO-GAD without the feedback loop:\\ manifold-based latent edge estimation and guarantees relative to BWGNN\\[2pt]\large Theory source}
+\author{}\date{}
+\begin{document}
+\maketitle
+\vspace{-4.5em}
+
+\paragraph{Design in brief.} Phase~1 fits a \emph{local chart} of the normal data around every node (origin and tangent directions), reads each node's off-manifold displacement as evidence, and turns it into edge-type posteriors through a compatibility prior that may depend on label-free edge covariates. It passes to Phase~2 (i) the frozen scores $\qh_{uv}$ and (ii) the chart coordinates of the nodes. Phase~2 is the signed operator of the draft, with $\eta=0$ (BWGNN) kept as a certified fallback. Nothing flows back.
+
+\paragraph{Status.} \st{proved} = proof below; \st{checked} = also verified numerically. Results N5--N8 hold in the one-step linear setting of the draft's Theorem~4 and inherit its Assumption~2. Toy numbers (Section~4) come from a synthetic model with a linear Phase~2.
+
+%======================================================================
+\section{Phase 1: latent edge types on local charts}
+\begin{assumption}[Local chart model]
+Each node carries a chart $(\bm o_u,\bm\Sigma_u)$ with $\bm\Sigma_u=\bm T_u\bm\Lambda_u\bm T_u^{\top}+s_u^2\bm I\succ0$, $\bm T_u\in\mathbb R^{d\times k}$ orthonormal. Given the labels, $\bm x_u\sim\mathcal N(\bm o_u+y_u\bm\delta,\bm\Sigma_u)$ independently across nodes. The endpoint classes of an edge have joint law $\bm C_{uv}=\bigl(\begin{smallmatrix}\paa_{uv}&\pan_{uv}\\ \pan_{uv}&\pnn_{uv}\end{smallmatrix}\bigr)$, $\paa_{uv}+2\pan_{uv}+\pnn_{uv}=1$, which may depend on label-free edge covariates $\bm z^s_{uv}$.
+\end{assumption}
+\noindent Here $\bm o_u$ is the local \emph{normal} mean, the columns of $\bm T_u$ span the directions in which normal data varies around $u$, and $\bm\delta$ is the displacement of anomalies. The draft's Assumption~1 is the flat case $\bm o_u\equiv\bm o$, $\bm\Sigma_u\equiv\sigma^2\bm I$. Define the \emph{node evidence}
+\begin{equation}
+\ell_u=\bm\delta^{\top}\bm\Sigma_u^{-1}\bigl(\bm x_u-\bm o_u-\tfrac12\bm\delta\bigr)=\log\frac{p(\bm x_u\mid y_u=1)}{p(\bm x_u\mid y_u=0)}. \label{eq:ell}
+\end{equation}
+
+\begin{theorem}[Edge posterior on local charts]\st{proved, checked}\label{thm:chart}
+Under Assumption~C, for $i,j\in\{0,1\}$,
+$\Pr[(y_u,y_v)=(i,j)\mid\bm x_u,\bm x_v]\propto\pi^{ij}_{uv}\exp(i\ell_u+j\ell_v)$, and
+\[
+\frac{\Pr[y_u\neq y_v\mid\bm x_u,\bm x_v]}{\Pr[y_u=y_v\mid\bm x_u,\bm x_v]}
+=\frac{2\pan_{uv}\cosh\frac{\ell_u-\ell_v}{2}}{\paa_{uv}e^{(\ell_u+\ell_v)/2}+\pnn_{uv}e^{-(\ell_u+\ell_v)/2}}.
+\]
+\end{theorem}
+\begin{proof}
+$p(\bm x_u\mid y_u)\propto\exp(y_u\ell_u)$ up to a factor free of $y_u$, because the covariance does not depend on the class. Multiply by the prior and divide numerator and denominator by $e^{(\ell_u+\ell_v)/2}$.
+\end{proof}
+\begin{corollary}[What the chart contributes]\st{proved}\label{cor:chart}
+(i) \emph{Off-manifold evidence.} With $\bm r_u=\bm x_u-\bm o_u-\tfrac12\bm\delta$ and $\bm t_{u,j}$ the columns of $\bm T_u$,
+$\ell_u=s_u^{-2}\bigl[\langle\bm\delta,\bm r_u\rangle-\sum_{j}\tfrac{\lambda_{u,j}}{\lambda_{u,j}+s_u^2}\langle\bm t_{u,j},\bm\delta\rangle\langle\bm t_{u,j},\bm r_u\rangle\bigr]$,
+which tends to $s_u^{-2}\langle\bm P_u^{\perp}\bm\delta,\bm P_u^{\perp}\bm r_u\rangle$ as $\lambda_{u,j}\to\infty$: only displacement off the local manifold counts.
+(ii) \emph{No imputation is needed.} For an edge with labeled endpoint $u$, $\Pr[y_v=1\mid y_u=i,\bm x_v]=\mathrm{sigm}\bigl(\ell_v+\log(\pi^{ia}_{uv}/\pi^{in}_{uv})\bigr)$, which replaces the modal target of Eq.~(9) and removes the bias described in Proposition~2 of the draft.
+(iii) \emph{Signature.} The inversion statement of the earlier note holds chart-wise: near-identical evidence ($\ell_u=\ell_v$) can still be heterophilic iff $\det\bm C_{uv}<0$.
+\end{corollary}
+
+\begin{theorem}[Echo decomposition]\st{proved, checked}\label{thm:echo}
+Let $c_{uv}=\mathbb E[\yb_u\yb_v\mid\bm x_u,\bm x_v]=1-2q_{uv}$ be the posterior soft sign of Theorem~\ref{thm:chart}, $m_u,m_v$ the corresponding posterior means of $\yb_u,\yb_v$, and $Z_{uv}=\paa_{uv}e^{\ell_u+\ell_v}+\pan_{uv}(e^{\ell_u}+e^{\ell_v})+\pnn_{uv}$. Then
+\[
+c_{uv}=\underbrace{m_um_v}_{\text{echo}}+\underbrace{\frac{4\det\bm C_{uv}\;e^{\ell_u+\ell_v}}{Z_{uv}^{2}}}_{\text{coupling}} .
+\]
+The coupling is the conditional covariance of the endpoint labels. Its sign equals the sign of $\det\bm C_{uv}$ for all feature values, and it vanishes iff the local signature is degenerate.
+\end{theorem}
+\begin{proof}
+For a $2\times2$ joint table with entries $\gamma^{ij}$, $\mathrm{Cov}(y_u,y_v)=\gamma^{11}\gamma^{00}-\gamma^{10}\gamma^{01}$. With $\gamma^{ij}=\pi^{ij}e^{i\ell_u+j\ell_v}/Z$ this is $\det\bm C\,e^{\ell_u+\ell_v}/Z^2$, and $\mathrm{Cov}(\yb_u,\yb_v)=4\,\mathrm{Cov}(y_u,y_v)$.
+\end{proof}
+\begin{corollary}[Signs built from the endpoints alone carry no neighbor information]\st{proved}\label{cor:echo}
+If $c_{uv}=m_um_v$ for all neighbors and, given the Phase~1 information $\mathcal G$, the labels and feature noise of the neighbors are independent of $\yb_u$, then the signed aggregate $\sum_{v\neq u}c_{uv}\bm h_v=m_u\sum_{v\neq u}m_v\bm h_v$ is conditionally independent of $\yb_u$ given $\mathcal G$. It re-expresses Phase~1's belief $m_u$ and adds nothing to it.
+\end{corollary}
+\noindent\textbf{Consequences for the design.} (a) The part of a soft sign that lets neighbors inform a node is exactly the coupling, and the coupling is the local signature. This is the precise role of the PRAT-style matrix in this paper. (b) A constant $\bm C$ gives almost pure echo on graphs with a near-degenerate global signature. Edge-specific information must enter through $\bm C_{uv}(\bm z^s_{uv})$: relation types, embeddedness, degree asymmetry, and a local signature field. (c) The echo part is still useful as a carrier of $m_u$ when the chart evidence is something Phase~2's encoder cannot compute; this must be separated experimentally from a genuine sign effect (control in the to-do list).
+
+\paragraph{Estimation.} Fit charts label-free on 2-hop balls: $\bm o_u$ = (trimmed or reweighted) mean, $\bm T_u,\bm\Lambda_u,s_u^2$ from the top-$k$ local eigenpairs, with shrinkage toward the global covariance on small balls. Estimate $\bm\delta$ by generalized least squares from the labeled anomalies, $\hat{\bm\delta}=(\sum_{u}\bm\Sigma_u^{-1})^{-1}\sum_{u}\bm\Sigma_u^{-1}(\bm x_u-\bm o_u)$ over $u\in\mathcal V_a$. Fit $\bm C_{uv}=\mathrm{softmax}(\bm\theta^{\top}\bm z^s_{uv}+\bm b)$ by EM over \emph{all} edges with labeled endpoints clamped (Corollary~\ref{cor:chart}(ii)) and node-grouped cross-fitting as in the draft. Calibrate $\ell_u\mapsto\alpha\ell_u+\beta$ on held-out labeled nodes, correcting $\beta$ for the 20/80 label ratio. \emph{Do not update $\bm\delta$ from unlabeled nodes:} in the toy model that EM step drifted toward high-variance directions and lowered edge AUROC from $0.83$ to $0.74$.
+
+%======================================================================
+\section{Interface: what Phase 2 gains from Phase 1}
+Setting of the draft's Theorem~4: fix $u$; its neighbors (self-loop included) have true posterior soft signs $c_v=1-2p(\qh_{uv})$ given the scores, $\varsigma_v^2=\sigma^2+\|\bm\mu\|^2(1-c_v^2)$, and an aggregator with weights $\vartheta$ has deflection $J(\vartheta)=\|\bm\mu\|\sum_v\vartheta_vc_v/(\sum_v\vartheta_v^2\varsigma_v^2)^{1/2}$. Write $\ip{f}{g}=\sum_v\varsigma_v^2f_vg_v$, $\vartheta^\star_v=c_v/\varsigma_v^2$, $J^\star=J(\vartheta^\star)$, and $J_0=J(\bm 1)$ for the unsigned operator.
+
+\begin{theorem}[Transfer identity]\st{proved, checked}\label{thm:transfer}
+For every weight vector $\vartheta\neq0$ that depends on the scores only, $J(\vartheta)=J^\star\cos\angle_\varsigma(\vartheta,\vartheta^\star)$, and
+\[
+(J^\star)^2-J(\vartheta)^2=\|\bm\mu\|^2\min_{t\in\mathbb R}\ \sum_v\varsigma_v^2\,(t\vartheta_v-\vartheta^\star_v)^2 .
+\]
+\end{theorem}
+\begin{proof}$\sum_v\vartheta_vc_v=\ip{\vartheta}{\vartheta^\star}$, $\sum_v\vartheta_v^2\varsigma_v^2=\ip{\vartheta}{\vartheta}$ and $(J^\star)^2=\|\bm\mu\|^2\ip{\vartheta^\star}{\vartheta^\star}$. The second claim is $\|\vartheta^\star\|_\varsigma^2\sin^2\angle=\min_t\|t\vartheta-\vartheta^\star\|_\varsigma^2$.\end{proof}
+\noindent The separability lost to an imperfect Phase~1 is \emph{quadratic} in the weight error and blind to a global rescaling. This is the second-order counterpart of the draft's Theorems~5--6, which are first-order in the score error.
+
+\begin{theorem}[Calibrated signing never loses to the unsigned operator]\st{proved, checked}\label{thm:dominance}
+If the scores are calibrated, then at every node $J^\star\ge J(\bm c)\ge J_0$, where $J(\bm c)$ uses the plain soft signs of the draft at $\eta=1$. Both inequalities are equalities iff $c_v$ is constant over the edges of $u$. Moreover
+$(J^\star)^2-J_0^2=\|\bm\mu\|^2\sum_v\varsigma_v^2(\vartheta^\star_v-\bar\vartheta^\star)^2$ with $\bar\vartheta^\star$ the $\varsigma^2$-weighted mean, which for $\|\bm\mu\|\ll\sigma$ equals
+\[
+(J^\star)^2-J_0^2=\frac{\|\bm\mu\|^2}{\sigma^2}\;\tilde d_u\;\mathrm{Var}_{v}(c_v).
+\]
+\end{theorem}
+\begin{proof}
+$J^\star\ge J(\vartheta)$ for all $\vartheta$ and the gap formula follow from Theorem~\ref{thm:transfer} with $\vartheta=\bm1$. For $J(\bm c)\ge J_0$: $c_v^2$ and $\varsigma_v^2$ are oppositely ordered, so Chebyshev's sum inequality gives $\sum_vc_v^2\varsigma_v^2\le\tilde d_u^{-1}\sum_vc_v^2\sum_v\varsigma_v^2$; with $(\sum_vc_v)^2\le\tilde d_u\sum_vc_v^2$ this yields $J(\bm c)^2\ge J_0^2$, and $J(\bm c)\ge0$.
+\end{proof}
+\noindent The gain of signing is the \emph{resolution} of the scores within a node's edges. A calibrator that cannot tell a node's edges apart gives no gain and no loss.
+
+\begin{theorem}[What the calibration strength recovers]\st{proved, checked}\label{thm:eta}
+Let $\hat c_v=1-2\qh_{uv}$ be arbitrary scores, $\vartheta_\eta=\bm1-2\eta\qh=(1-\eta)\bm1+\eta\hat{\bm c}$ the draft's weights, and $\rho_u$ the $\varsigma^2$-weighted correlation between $\hat c_v$ and $\vartheta^\star_v$ over the edges of $u$. Then $\sup_{\eta\ge0}J(\vartheta_\eta)\ge J_0$ always, with strict inequality iff $\rho_u>0$, and whenever $\rho_u\ge0$ and $\sum_vc_v>0$,
+\[
+\sup_{\eta\ge0}J(\vartheta_\eta)^2=J_0^2+\rho_u^2\,\bigl[(J^\star)^2-J_0^2\bigr].
+\]
+\end{theorem}
+\begin{proof}
+$\{t\vartheta_\eta:t>0,\eta\ge0\}=\{\alpha\bm1+\beta\hat{\bm c}:\beta\ge0,\alpha+\beta>0\}$. By Theorem~\ref{thm:transfer}, the supremum of $J^2$ over $\mathrm{span}\{\bm1,\hat{\bm c}\}$ is $\|\bm\mu\|^2$ times the squared $\varsigma$-norm of the projection of $\vartheta^\star$, which splits orthogonally into the component along $\bm1$ (giving $J_0^2$) and along the centered $\hat{\bm c}$ (giving $\rho_u^2$ times the centered norm of $\vartheta^\star$). The projection has $\beta\ge0$ iff $\rho_u\ge0$ and then $\alpha+\beta\ge\bar\vartheta^\star>0$.
+\end{proof}
+\noindent This sharpens the draft's Corollary~3 and Theorem~3(d): a single $\eta$ recovers the fraction $\rho_u^2$ of the attainable gain, it recovers all of it iff the reliability curve is affine, and it cannot fall below BWGNN at the population level because $\eta=0$ is in the family. With one global $\eta$ the per-node statement is an upper bound.
+
+\begin{proposition}[Variance-aware weights]\st{proved}\label{prop:kappa}
+The weights $W_{uv}=\tilde A_{uv}\,\hat c_{uv}/(1+\kappa(1-\hat c_{uv}^2))$, $\kappa\ge0$, contain the optimal aggregator of Theorem~4 for every signal level ($\kappa=\|\bm\mu\|^2/\sigma^2$), reduce to the soft signs at $\kappa=0$, satisfy $|W_{uv}|\le1$ and $W_{uu}=1$, and therefore keep Proposition~1 (spectral validity).
+\end{proposition}
+
+\begin{remark}[Scope]
+Theorems~\ref{thm:transfer}--\ref{thm:eta} need Assumption~2: given the scores, the relative signs on a node's edges are independent. By Theorem~\ref{thm:echo} this describes the coupling part of the scores, not the echo part, whose errors flip all edges of a node together. For the echo part Corollary~\ref{cor:echo} applies instead: no neighbor information, hence no gain from signing beyond carrying $m_u$. A split construction makes Assumption~2 hold exactly in the model: compute scores from one block of (decorrelated) feature coordinates and propagate the other.
+\end{remark}
+
+%======================================================================
+\section{Guarantees relative to BWGNN}
+\begin{proposition}[Containment]\st{proved}\label{prop:contain}
+At $\eta=0$, $\bm W^{(0)}=\tilde{\bm A}$ and $\bm L_0$ is the unsigned operator. Hence the unsigned model with the same readout is a member of the ESO-GAD family for every score vector, and the best-in-family empirical and population risks are at most those of that model.
+\end{proposition}
+
+\begin{proposition}[Exact lift test]\st{proved}\label{prop:lift}
+Let $s_u$ be the mean cross-fitted score on the edges of a labeled node $u$, computed so that no score of an edge at $u$ depends on $y_u$ (Proposition~3 of the draft with the cross-fold rule). Let $D$ be the difference of the means of $s_u$ over labeled anomalies and labeled normal nodes, and $p$ its one-sided permutation $p$-value. If the scores carry no information about node class (the $s_u$ are exchangeable across the labeled nodes), then $\Pr[p\le\alpha]\le\alpha$. The rule ``use $\eta>0$ only if $p\le\alpha$'' therefore signs an uninformative graph with probability at most $\alpha$.
+\end{proposition}
+
+\begin{theorem}[Certified fallback]\st{proved}\label{thm:fallback}
+Let $f_0$ be the unsigned model (BWGNN) and $f_1$ the signed model, both trained without a certification set of $n$ labeled nodes drawn i.i.d.\ from the evaluation distribution. Let $\ell\in[0,1]$ be a loss, $R$ its risk, $\bar d$ the mean of $d_i=\ell(f_0;i)-\ell(f_1;i)$, and $\varepsilon_n(\delta)=\sqrt{2\log(1/\delta)/n}$. Deploy $\hat f=f_1$ if $\bar d>\varepsilon_n(\delta)$ and $\hat f=f_0$ otherwise. Then
+\[
+\Pr\bigl[R(\hat f)>R(f_0)\bigr]\le\delta,
+\qquad\text{and}\qquad R(f_0)-R(f_1)\ge2\varepsilon_n(\delta)\ \Longrightarrow\ \Pr[\hat f=f_1]\ge1-\delta .
+\]
+\end{theorem}
+\begin{proof}
+$d_i\in[-1,1]$ are i.i.d.\ with mean $R(f_0)-R(f_1)$. If that mean is $\le0$, Hoeffding gives $\Pr[\bar d>\varepsilon_n]\le\exp(-n\varepsilon_n^2/2)=\delta$; otherwise $\hat f$ is never worse. The power claim is Hoeffding in the other direction.
+\end{proof}
+\begin{proposition}[Selection over a grid]\st{proved}\label{prop:grid}
+If $\hat\eta$ minimizes the certification-set loss over a grid of $G$ values containing $0$, then with probability at least $1-\delta$, $R(f_{\hat\eta})\le\min_{\eta}R(f_\eta)+\sqrt{2\log(2G/\delta)/n}\le R(f_0)+\sqrt{2\log(2G/\delta)/n}$.
+\end{proposition}
+\begin{remark}[What these guarantees are worth]
+Theorem~\ref{thm:fallback} is distribution-free and holds for any Phase~1, but at GADBench's budget it has little power: $n=100$, $\delta=0.1$ gives $\varepsilon_n=0.21$, and for a ranking loss the effective sample is the 20 anomalies. It certifies the direction (``not worse than BWGNN with probability $1-\delta$'') and will often return BWGNN. An empirical-Bernstein radius helps when the two models agree on most nodes. The lift test of Proposition~\ref{prop:lift} has far more power because each $s_u$ averages many edges. For stratified label sets, apply the bounds per class and combine with the class prior. Use labels that were not used for early stopping or tuning of either model.
+\end{remark}
+\noindent\textbf{The guarantee stack.} Structural: BWGNN is in the family (N\ref{prop:contain}). Model-based: the population-optimal $\eta$ never loses and recovers $\rho_u^2$ of the gain (N\ref{thm:dominance}, N\ref{thm:eta}); endpoint-only scores neither help nor inform (N\ref{cor:echo}). Statistical: an uninformative Phase~1 is rejected with probability $1-\alpha$ (N\ref{prop:lift}); a harmful one is deployed with probability at most $\delta$ (N\ref{thm:fallback}).
+
+%======================================================================
+\section{Toy evidence}
+3{,}000 nodes, 8\% camouflaged anomalies, 100 labels, $d=16$. Each community of about 60 normal nodes has its own origin and three high-variance tangent directions; anomalies are displaced by a common $\bm\delta$. Charts are fitted on 2-hop balls. Phase~2 is linear (three polynomial channels and a logistic readout). Means over 5 seeds.
+\begin{center}\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcc@{\quad}lcc@{}}\toprule
+\multicolumn{3}{c}{Edge scores on $E_0$}&\multicolumn{3}{c}{Node detection (unlabeled nodes)}\\
+Phase 1 & AUROC & AP & Phase 2 input / operator & AUROC & AUPRC\\\midrule
+One-hop descriptor, MLP & .518 & .117 & Raw features, unsigned & .745 & .202\\
+One-hop descriptor, logistic & .538 & .124 & Raw features, signed (one-hop scores) & .644 & .124\\
+Global metric, no chart & .602 & .150 & Raw features, signed (chart scores) & .746 & .203\\
+Local chart & .830 & .328 & Chart evidence $\ell_u$ alone & .892 & .381\\
+Local chart, EM updates $\bm\delta$ & .741 & .215 & Chart coords, unsigned & .928 & .571\\
+Local chart + edge covariate & .956 & .782 & Chart coords, signed (chart scores) & .922 & .522\\
+Oracle chart, constant $\bm C$ & .917 & .682 & Chart coords, signed (chart + covariate) & \textbf{.991} & \textbf{.936}\\
+ & & & Chart coords, oracle signs & 1.000 & 1.000\\\bottomrule
+\end{tabular}\end{center}
+\noindent Reading: (1) the chart is far better than the one-hop descriptor when the normal data has local structure, by construction of the toy; (2) most of its value reaches Phase~2 as \emph{node coordinates}; (3) signing with endpoint-only scores adds nothing, as Corollary~\ref{cor:echo} predicts; (4) signing helps once an edge-specific covariate enters the compatibility prior; (5) on raw features the signed channels are confounded by the varying origin (signed with the covariate: $.755$ / $.247$), so the chart coordinates must be passed to Phase~2. The covariate in the toy is synthetic and strong; whether real descriptors play that role is an empirical question.
+
+\section{Changes to the paper}
+\begin{itemize}
+\item Phase~1 section: local chart model, Theorem~N\ref{thm:chart}, estimation; the one-hop descriptor becomes a baseline.
+\item New subsection ``What a sign can carry'': Theorem~N\ref{thm:echo}, Corollary~N\ref{cor:echo}. Replace the independence clause of Assumption~1 by an explicit statement of the two regimes.
+\item Theory section: add N\ref{thm:transfer}--N\ref{thm:eta} after Theorem~4; Corollary~3 and Theorem~3(d) become special cases.
+\item New subsection ``Relation to the unsigned backbone'': N\ref{prop:contain}--N\ref{prop:grid}.
+\item Conclusion: the frozen calibrator is again a deliberate choice; the joint-training remark can go.
+\end{itemize}
+\end{document}

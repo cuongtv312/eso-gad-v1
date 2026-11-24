@@ -1,11 +1,17 @@
-# Only three things are tracked: the ESO-GAD source, theory-phase1/ and the
-# ICML paper sources. Everything else (datasets, third-party baselines, WSDM
-# material, results, build products) stays local.
+# Only these are tracked: the ESO-GAD source, theory-phase1/, the ICML paper
+# sources and, on the branch open-loop-eso, the open-loop note. Everything else
+# (datasets, third-party baselines, WSDM material, results, build products)
+# stays local.
 /*
 !/.gitignore
 !/theory-phase1/
 !/icml-paper/
 !/wsdm-2026/
+!/open-loop-eso/
+
+# The note's PDF is a build product; it cannot be rebuilt on this machine.
+/open-loop-eso/*.pdf
+.DS_Store
 
 /icml-paper/*
 !/icml-paper/icml_ESO_GAD/
