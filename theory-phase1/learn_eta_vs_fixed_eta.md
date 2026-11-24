@@ -17,7 +17,7 @@ This file explains both from the theory, lists what can be changed, and lists th
 
 | Finding | Cause | Fix | Experiment that shows it |
 | --- | --- | --- | --- |
-| Learned $\eta$ stays at its start | The node loss does not identify $\eta$ (Section 2.1) | Compute $\eta$ in Phase 1 and fix it (F1) | X4, X9 |
+| Learned $\eta$ stays at its start | The node loss does not identify $\eta$ (Section 2.1). Measured on this machine on Nov 25 (Section 8): the step on $\eta$ is capped at 0.0025 per epoch, the model is selected after 8 to 17 epochs, the gradient on $\eta$ falls with the training loss, and the weights adapt to whatever $\eta$ is current | Compute $\eta$ in Phase 1 and fix it (F1) | X4, X9, Section 8 |
 | No gain near $\eta=0$ | Anomalies have non-positive node-wise lift under the paper's edge target (Section 2.2) | Soft-imputed edge target (F2) | X3, X5 |
 | No gain at large $\eta$ | Heterophilic edges get weights near zero: the operator prunes, it does not sign (Section 2.3) | Recalibrated soft-sign weights (F3) | X5, X8 |
 | Graph model at or below the feature-only model | At 100 labels the graph adds little on Amazon; unsigned aggregation hurts on YelpChi (Section 2.4) | Explicit feature channel (F4); signed aggregates inside XGB-Graph (F5) | X1, X2, X6, X7 |
@@ -98,6 +98,8 @@ The classifier sees the concatenation of the channel outputs, so one linear laye
 - $\eta$ is a parameter of the operator, but the only signal it receives is a loss that the operator is not needed to minimise. It is identified only when the labels are too many to fit without the graph (YelpChi at 40% labels).
 
 This is candidate result N9 of `theory.md`. It is a remark with a three-line proof and it changes how $\eta$ should be presented.
+
+**Correction after the probe of Nov 25 (Section 8).** The feature-only sub-network is one way to reach zero training loss, not the reason $\eta$ stops. With only the low-pass channel connected to the head (no identity in the span) the three starts stay as far apart as before. With 100 labels and about 18,000 weights the model fits the training nodes through any operator, and it does so before $\eta$ has moved. The second bullet also needs a limit: 1000 labels are not enough on Amazon or YelpChi.
 
 ### 2.2 Why nothing happens near η = 0
 
@@ -205,3 +207,65 @@ Order: X1, X3 and X9 first (cheap, and X3 says where to look), then X2 with X4, 
 | `runs/gadbench/` | one-split smoke runs of the seven datasets under the GADBench protocol |
 | `experiment.md` | "Verification of the track", "DP0 result", "Why the loss is flat in η", "What would remove the flat region" |
 | `theory.md` | candidate results N8 (node-wise lift), N9 ($\eta$ not identified), N10 (soft imputation) |
+
+## 8. Why the learned η does not move: the probe of Nov 25
+
+Run on this machine with `eta_learning_probe.py` (Amazon and YelpChi, shipped splits 0 to 4, GADBench protocol, 200 epochs, no T-Finance). It is the first re-run of Section 1.1 here, and it reproduces it: from the starts 0.2 / 0.5 / 0.8 the learned $\eta$ ends at 0.21 / 0.52 / 0.81 on Amazon and 0.22 / 0.55 / 0.81 on YelpChi, and no split brings the three starts within 0.1 of each other.
+
+Every epoch the probe logs $\eta$, the gradient of the training loss and of the validation loss in $\eta$, the step taken, and the gradient norm of the other weights. At seven epochs it freezes the weights and evaluates the loss for $\eta$ from 0 to 1 in steps of 0.125. Each condition is run from the three starts.
+
+### 8.1 Results
+
+| Condition | Amazon: final $\eta$ from 0.2 / 0.5 / 0.8 | spread | YelpChi: final $\eta$ from 0.2 / 0.5 / 0.8 | spread | Test AUPRC (Amazon / YelpChi) |
+| --- | --- | --- | --- | --- | --- |
+| Paper's setting (Adam, lr 0.01) | 0.209 / 0.516 / 0.807 | 0.60 | 0.224 / 0.546 / 0.812 | 0.59 | 0.818 / 0.243 |
+| lr 0.1 on $\eta$ | 0.270 / 0.532 / 0.857 | 0.59 | 0.455 / 0.659 / 0.823 | 0.40 | 0.816 / 0.244 |
+| Plain gradient descent on $\eta$ (lr 1) | 0.231 / 0.602 / 0.833 | 0.60 | 0.216 / 0.548 / 0.806 | 0.59 | 0.823 / 0.243 |
+| Low-pass channel only | 0.264 / 0.478 / 0.811 | 0.55 | 0.230 / 0.531 / 0.800 | 0.57 | 0.796 / 0.281 |
+| 1000 labels | 0.185 / 0.461 / 0.795 | 0.61 | 0.155 / 0.449 / 0.789 | 0.63 | 0.849 / 0.346 |
+| $\eta$ stepped on the validation loss | 0.590 / 0.727 / 0.860 | 0.28 | 0.492 / 0.529 / 0.713 | 0.49 | 0.820 / 0.241 |
+| Oracle scores | 0.226 / 0.508 / 0.804 | 0.58 | 0.255 / 0.528 / 0.813 | 0.56 | 0.929 / 0.772 |
+| Oracle scores, 20% flipped | 0.221 / 0.548 / 0.801 | 0.58 | 0.259 / 0.546 / 0.808 | 0.55 | 0.924 / 0.702 |
+| Oracle scores, lr 0.1 on $\eta$ | 0.551 / 0.606 / 0.836 | 0.34 | 0.357 / 0.680 / 0.884 | 0.53 | 0.969 / 0.841 |
+
+"Spread" is the largest minus the smallest final $\eta$ of a split, averaged over the five splits. Test AUPRC is taken at the best validation epoch and averaged over starts and splits. With $\eta$ fixed at 0 and at 1 the same splits give 0.824 and 0.830 on Amazon, 0.227 and 0.251 on YelpChi (standard deviation over splits 0.01 to 0.04).
+
+### 8.2 Four causes, each measured
+
+**1. The step on $\eta$ is capped, and the model is selected before $\eta$ can travel.** $\eta=\sigma(\eta_{\mathrm{raw}})$ and Adam moves $\eta_{\mathrm{raw}}$ by at most about the learning rate, so one epoch changes $\eta$ by at most $0.01\cdot\eta(1-\eta)\le0.0025$. The largest single step in any default run is 0.0027. Validation AUPRC peaks at epoch 17 on Amazon and epoch 8 on YelpChi (medians), which allows at most 0.04 and 0.02 of movement. Measured movement up to the selected epoch: 0.009 and 0.005. The reported model therefore carries its start value whatever the loss says. Going from 0.5 to 0.9 would need more than 200 epochs of steps in one direction.
+
+**2. The gradient on $\eta$ falls with the training loss.** Across epochs the size of the gradient follows the training loss (log–log correlation 0.87 to 0.89, slope 0.8). On YelpChi it is $4.5\cdot10^{-2}$ at epoch 20, $1.9\cdot10^{-5}$ at epoch 50 and $7\cdot10^{-7}$ at the end; the training loss passes 0.01 at epoch 28. Amazon is slower (epoch 64) and ends at $10^{-4}$. With $\eta$ fixed at 0 and at 1 the training loss also reaches $2\cdot10^{-4}$ to $10^{-5}$, so every $\eta$ is a minimiser.
+
+**3. The weights adapt to the current $\eta$.** The loss is not flat in $\eta$ once the weights are frozen. A valley forms around the value $\eta$ has at that time:
+
+| Start | Amazon, epoch 199: training loss at $\eta$ = 0 / 0.25 / 0.5 / 0.75 / 1 | YelpChi, same |
+| --- | --- | --- |
+| 0.2 | 0.000 / 0.000 / 0.000 / 0.038 / 0.141 | 0.000 / 0.000 / 0.000 / 0.072 / 0.330 |
+| 0.5 | 0.020 / 0.007 / 0.000 / 0.029 / 0.648 | 0.092 / 0.022 / 0.000 / 0.121 / 0.696 |
+| 0.8 | 1.602 / 1.075 / 0.334 / 0.000 / 0.042 | 0.341 / 0.263 / 0.168 / 0.000 / 0.071 |
+
+The distance between the grid minimiser and the current $\eta$ falls from 0.31 at epoch 10 to 0.07 (Amazon) and 0.04 (YelpChi) at the end. The valley is built around $\eta$; $\eta$ does not go to a valley that was there before. About 18,000 weights with step 0.01 each fit 100 labels long before one scalar with the same step has moved.
+
+**4. With the calibrated scores the gradient has no stable direction.** $\eta$ goes up in 9 of 15 runs on Amazon and 11 of 15 on YelpChi. Within a run, 58% and 71% of the path is in one direction. After epoch 10 the training and validation gradients agree in sign in 44% to 51% of the epochs on Amazon (chance) and 57% to 71% on YelpChi. The two classes pull against each other: the training anomalies ask for a larger $\eta$ in 56% to 87% of the epochs, the normal nodes in 6% to 58%, and the two disagree in 57% to 80% of the epochs.
+
+### 8.3 What is ruled out
+
+- **The optimiser or the learning rate alone.** Ten times the step on $\eta$ moves it six to seven times as far (0.13 and 0.22 on average) without bringing the starts together on Amazon. On YelpChi three of five splits end within 0.2 (around 0.7 to 0.8) and two end 0.7 and 0.9 apart. Test AUPRC does not change.
+- **The feature shortcut of Section 2.1 as the only route.** See the correction there.
+- **Too few labels as the only reason.** With 1000 labels the training loss on Amazon is still 0.06 at epoch 199 and the gradient stays near $10^{-2}$, but 52% of the path is in one direction and the spread is 0.61.
+- **Poor scores.** With oracle scores $\eta$ decides the result (test AUPRC by start: 0.84 / 0.98 / 0.97 on Amazon, 0.45 / 0.88 / 0.98 on YelpChi), the gradient is 10 times larger relative to the other weights, and it points up in 12 and 13 of 15 runs. $\eta$ still moves by 0.013 and 0.032. With lr 0.1 it moves by 0.18 and 0.16 and then stops, because the gradient is gone by epoch 50 ($3\cdot10^{-6}$ on Amazon, $2\cdot10^{-5}$ on YelpChi): causes 1 to 3 are enough without cause 4.
+- **An operator that does not react to $\eta$.** Between $\eta=0$ and $\eta=1$ the normalized off-diagonal weights change by 19% (Amazon) and 35% (YelpChi) in L1 with the calibrated scores, against 18% and 46% with oracle scores. The operator moves about as far; with the calibrated scores the loss does not care (range of the frozen-weight training loss over $\eta$ at epoch 20, mean over starts: 0.03 on Amazon against 42 with oracle scores).
+
+**The validation loss is not a ready fix.** Its gradient in $\eta$ stays large (0.1 to 0.6) after the training gradient is gone, and stepping $\eta$ on it gives a consistent direction inside a run (90% of the path). But 92% of that movement comes after epoch 20, when the validation loss is already rising from overfitting (2.5 on Amazon, 6.4 on YelpChi at the end), and the selected model is unchanged (0.820 and 0.241). On Amazon $\eta$ rises in 12 of 15 runs; on YelpChi starts of the same split go in opposite directions.
+
+### 8.4 What follows
+
+- "Learned $\eta$" is the start value in the GADBench protocol by arithmetic (cause 1), before any identifiability argument. This supports decision 1 of Section 5.
+- A faster or separate optimiser for $\eta$ is not a repair. Any signal for $\eta$ has to come from outside the training loss: Phase 1 (F1), or a comparison of a few fixed values on validation AUPRC.
+- With the calibrated scores there is little to find: fixed $\eta=0$ and $\eta=1$ differ by 0.006 on Amazon and 0.024 on YelpChi, inside the spread over splits. The choice of $\eta$ starts to matter only when the scores carry signal, which is the calibrator's problem (Sections 2.2 and 2.3), not the optimiser's.
+
+### 8.5 Limits
+
+Two datasets, five shipped splits, one seed per split. Runs are not bit-reproducible on the GPU: the default condition was run twice and the Amazon mean from start 0.2 was 0.209 and 0.230. The oracle operator reveals the class through the neighborhood's net sign, so its AUPRC is a ceiling. Only one larger learning rate (0.1) was tried. The class-wise gradients come from the second run (`probe_followup.jsonl`).
+
+Output: `output/phase1/eta_probe/probe.jsonl`, `probe_followup.jsonl` and the two logs. Re-print the tables with `python eta_learning_probe.py --summarize <file>`.
