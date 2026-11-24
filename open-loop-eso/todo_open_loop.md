@@ -1,10 +1,33 @@
 # TODO: ESO-GAD without the feedback loop
 
 Design: Phase 1 = local-chart latent edge model; Phase 2 = signed operator with BWGNN (`eta = 0`) as certified fallback; nothing flows back.
-Theory: `open_loop_theory.tex` in this folder (results N1–N12). The numbers are local to the note; `theory-phase1/theory.md` uses N1–N10 for other candidate results.
+Theory: `open_loop_theory.tex` in this folder (results N1–N16), status table in `theory_open_loop.md`. The numbers are local to the note; `theory-phase1/theory.md` uses N1–N10 for other candidate results.
+Experiments done and planned: `experiment_open_loop.md`. Summary and feasibility for ICML: `summary_open_loop.md`.
 Branch: `open-loop-eso`. Commits for this line of work start with `OpenLoop:`.
 
 This list supersedes `notes/todo.md`. Still valid from the old list: **F1** (signature field), **F2.1** (calibrator validation), **F2.2** (node-classifier control). No longer needed: **F2.3–F2.5** (frustrated/cut split, consensus preview), which only served the loop. The old list and the earlier note are not in this repository, so F1, F2.1 and F2.2 have to be restated here before they can be run.
+
+---
+
+## Plan to ICML (Nov 25, 2026)
+
+Verdict of `summary_open_loop.md`: keeping the WSDM method with more theory is not submittable unless its table reproduces; changing only how $\eta$ is set is measured and gives nothing; this branch is the only route with untested upside and is decidable in about two weeks. Deadline assumed in late January 2027 (confirm).
+
+Work in this order. Each gate is a stop-or-go decision; details and pass criteria are in `experiment_open_loop.md`.
+
+- [ ] **Gate 0 (Nov 26 – Dec 2): does the reported gain exist under a clean protocol?** R0 (WSDM code and legacy options on the shipped splits), F1 (lazy BWGNN), A1 (carrier control).
+- [ ] **Gate 1 (Nov 26 – Dec 2): is there anything for the new Phase 1 to use?** G3 (chart structure of the features), G1 (signature per graph, per relation, locally), A2 (descriptor blocks with exact overlap), A3 (lift test, read with A1).
+- [ ] **Gate 2 (Dec 3 – Dec 9): do chart coordinates help BWGNN?** C1 (charts in the code), D3 first two rows, G2, D2.
+- [ ] **Gate 3 (Dec 10 – Dec 16): does local signing add to that?** H1, C2, the rest of D3, H5 with A4, D4.
+- [ ] **After the gates (Dec 17 – deadline):** D5 main tables with baselines and T-Finance, label budget, writing.
+- [ ] **Fallback if gate 1 or 2 fails:** the analysis paper (what a signed spectral operator can and cannot gain under weak edge supervision).
+
+Not before gate 3: more $\eta$ mechanisms (blocks F and H beyond H1). Three synthetic studies agree that the strength is not where the gain is.
+
+Closed on Nov 25:
+- [x] $\eta$ is not learned by the node loss (probe).
+- [x] A4 for the validation rule: the fixed-$\eta$ grid on six datasets gives no gain over $\eta=0$ (Δ AUPRC −0.82 to +0.62; 19 wins, 17 ties, 24 losses). Run in the working tree by another session; code and write-up not committed on this branch yet.
+- [x] Note checked; N6 and N7 corrected; N13–N16 added.
 
 ---
 
@@ -28,10 +51,10 @@ What was checked and what changed. Details are in the note and in `theory-phase1
 
 These three decide what the paper can claim. Run on Amazon, YelpChi, Tolokers, Questions; 10 splits.
 
-- [ ] **A1. Carrier control.** Train BWGNN with one extra input feature per node: the mean cross-fitted score on its edges, `s_u`. Compare with ESO-GAD.
+- [ ] **A1. Carrier control (gate 0).** Train BWGNN with one extra input feature per node: the mean cross-fitted score on its edges, `s_u`. Compare with ESO-GAD.
   - If BWGNN + `s_u` matches ESO-GAD: the current gain is carried node evidence, not a sign effect (Corollary N4). The paper must say so and the new Phase 1 has to supply edge-specific information.
   - If ESO-GAD is clearly better: signing does real work; report the control in the main text.
-- [ ] **A2. Edge-specific information inventory.**
+- [ ] **A2. Edge-specific information inventory (gate 1).**
   - [ ] Check whether the loader keeps relation ids for Amazon and YelpChi; if so, record per-relation edge heterophily. (Nov 25: the default loader reads GADBench's homogeneous graphs and drops them. DGL's multi-relation Amazon and YelpChi are in `~/.dgl`; `Dataset(name, source='dgl', homo=False)` keeps the relations. The node order of the two sources still has to be matched.)
   - [ ] Descriptor-block ablation of the current calibrator: endpoint-feature block only, structural block only, both. Edge AUROC / AUPRC / Brier on E0 with oracle labels. (Run with `--exact_overlap`: by default the Salton / Jaccard statistics are zeroed above 5M edges, which leaves only degree features in the structural block on Amazon and YelpChi.)
   - [ ] Within-node resolution: variance of `q_hat` over each node's edges, by class. (Theorem N6: zero resolution means zero gain.)
@@ -73,7 +96,7 @@ These three decide what the paper can claim. Run on Amazon, YelpChi, Tolokers, Q
 
 ## C. Implementation
 
-### C1. Phase 1: local charts
+### C1. Phase 1: local charts (gate 2)
 - [ ] Reduce features if `d` is large (Weibo 400, Questions 301): PCA to `r <= 32`.
 - [ ] Balls: 2-hop with neighbor sampling (cap 256); fall back to 1-hop on dense graphs. (Amazon has mean degree about 740, so a 2-hop ball is nearly the whole graph: the capped 1-hop ball is the normal case there.)
 - [ ] Per node: robust origin `o_u`; top-`k` local eigenpairs (`k` in {2, 3, 4}); isotropic remainder `s_u^2`; shrink toward the global covariance when the ball has fewer than about `5*r` nodes.
@@ -137,7 +160,7 @@ Purpose: make the learned spectral operator the central object. The readout is s
 - [x] Toy (`operator_learning_toy.py`, synthetic, CPU): three starts end within 0.03 of each other for every score set; with oracle and 20%-flipped oracle scores the operator becomes signed (test AUPRC 0.72 to 0.95–1.00, label frequency 0.129 to 0.04–0.00).
 - [x] Found in the toy: $\eta$ also changes the weight of the self-loop relative to the neighbors. An unsigned operator with a learned self-loop weight reaches 0.784 against 0.718, and the gain of the calibrated scores disappears against it.
 - [x] Found in the toy: with shuffled scores the operator still moves and test AUPRC falls. The leave-one-out loss is optimistic once the operator is tuned on it.
-- [ ] **F1. "Lazy BWGNN" control on real data**: $\eta=0$ with a learned or grid-selected self-loop weight, against BWGNN and against the draft's model. This also checks whether part of the WSDM gain is a self-loop effect. Cheap; do it with A1.
+- [ ] **F1. "Lazy BWGNN" control on real data (gate 0)**: $\eta=0$ with a learned or grid-selected self-loop weight, against BWGNN and against the draft's model. This also checks whether part of the WSDM gain is a self-loop effect. Cheap; do it with A1.
 - [ ] **F2. Guard**: shuffled-score null for the gain in the operator loss (B shuffles, seconds each), penalty towards BWGNN, and the validation check of Section 4. Rerun the toy: the shuffled row must return BWGNN, the 20%-flipped row must sign.
 - [ ] **F3. Port to `BWGNN_codebase`** (GPU, sparse products on the full graph, readout on the 100 labeled nodes): operator with $\eta$, the self-loop weight and one curvature parameter; per-relation slopes where relation ids exist (A2).
 - [ ] **F4. Real data** (needs a go-ahead): start-independence, operator trajectory and label frequency, controls, and the ladder BWGNN / lazy BWGNN / learned operator with ridge readout / learned operator with the network.
@@ -153,9 +176,9 @@ Story: BWGNN's spectral operator on PRAT's geometry. PRAT (arXiv:2611.06265, Neu
 - [x] N13 (edge interval): the log-odds of heterophily is convex in the difference of the two off-manifold evidences and concave in their sum, for every prior. Proved and checked (`check_interface.py`).
 - [x] N14 (two-class signature): PRAT's matrix is indefinite iff $\det C<0$. Estimate from the paper's dataset table (anomalies of average degree): definite on Amazon, YelpChi, T-Finance, Reddit, Weibo; indefinite on Tolokers; Questions undetermined.
 - [x] N15 (centring): a signed operator sends everything that is smooth over the graph to frequency $2w_-$, so its inputs must change sign with the class; the chart evidence does ($\ell_u\sim\mathcal N(\pm\Delta_u^2/2,\Delta_u^2)$). Proved and checked.
-- [ ] **G1. Measure the signature** per graph and per relation (Amazon and YelpChi have three relations each), and a local version on balls or covariate strata. This is F1 of the old list. It decides whether the operator half of the story stands: the signed operator needs places where the local signature differs from the global one.
+- [ ] **G1. Measure the signature (gate 1)** per graph and per relation (Amazon and YelpChi have three relations each), and a local version on balls or covariate strata. This is F1 of the old list. It decides whether the operator half of the story stands: the signed operator needs places where the local signature differs from the global one.
 - [ ] **G2. "Right-shift is off-manifold" on data**: BWGNN's high-frequency energy ratio for the raw features, for the chart evidence $\ell_u$ and for the tangent coordinates, against the anomaly rate. Prediction: the shift is in $\ell_u$ and absent in the tangent coordinates. Needs C1 (charts).
-- [ ] **G3. Do the benchmark features have chart structure?** Share of local variance in the top-$k$ local eigen-directions against the global ones, per dataset. If not, the manifold story does not apply to that graph.
+- [ ] **G3. Do the benchmark features have chart structure? (gate 1)** Share of local variance in the top-$k$ local eigen-directions against the global ones, per dataset. If not, the manifold story does not apply to that graph.
 - [ ] **G4. Ladder** (same Phase 2): BWGNN; BWGNN + chart coordinates; + signed by the interval with a global prior; + signed with a local signature; lazy BWGNN (F1) and BWGNN + $s_u$ (A1) as controls. Lead with whichever row carries the gain.
 - [ ] **G5. PRAT as a baseline** on Tolokers and Questions (both are in its tables), under the GADBench protocol.
 - [ ] **G6. Read the rest of the PRAT paper** (appendix A on two labels, the label-free variant, the limitations) before the related-work paragraph is written; the note's description rests on a partial read of the arXiv text.

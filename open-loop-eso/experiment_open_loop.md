@@ -1,0 +1,104 @@
+# Open-loop ESO-GAD: experiments
+
+Nov 25, 2026 · branch `open-loop-eso` · plan and item IDs: `todo_open_loop.md` · theory: `theory_open_loop.md` · verdict: `summary_open_loop.md`
+
+## Rules that apply here
+
+- Real-data runs start only after the author's go-ahead. Synthetic and CPU checks are free.
+- Protocol for every real-data number: GADBench semi-supervised (100 training labels with 20 anomalies, 100 validation labels, the 10 shipped splits, at most 200 epochs, early stopping on validation AUPRC; AUROC, AUPRC, Rec@K; mean and population standard deviation over splits; paired Wilcoxon against the reference on the same splits).
+- The reference is always run in the same code and on the same graph version as the method. Published BWGNN numbers are not the reference: the rebuilt code symmetrizes Weibo, Tolokers and Questions, which alone moves Weibo from 80.6 (GADBench) to 89.6.
+- T-Finance has been left out of every run so far (author, Nov 24).
+- Local RTX 3090. Budget 100 GPU-hours; under 3.5 used, all of it by runs listed below or on the branch `dtu`.
+
+## Done: real data
+
+| Run | Date | Data | Result | Where |
+| --- | --- | --- | --- | --- |
+| $\eta$-learning probe | Nov 25 | Amazon, YelpChi, splits 0–4, three starts, eight conditions and a follow-up | The learned $\eta$ ends at its start (0.21 / 0.52 / 0.81 and 0.22 / 0.55 / 0.81). Step capped at 0.0025 per epoch; model selected at epoch 8 to 17; gradient on $\eta$ falls with the training loss; weights adapt to the current $\eta$. Oracle scores, lr 0.1, 1000 labels and a low-pass-only head do not change it | `theory-phase1/learn_eta_vs_fixed_eta.md` §8; `output/phase1/eta_probe/`; 1.5 GPU-hours |
+| Probe runs read as a grid | Nov 25 | same runs, no new training | With 20%-flipped oracle scores a validation-selected $\eta$ reaches 0.968 (Amazon) and 0.974 (YelpChi) against 0.824 and 0.227 at $\eta=0$. With the calibrated scores +0.006 and +0.005, and the validation gain does not predict the test gain | note, Section 4 |
+| Fixed-$\eta$ grid, selected on validation | Nov 25 | Reddit, Weibo, Amazon, YelpChi, Tolokers, Questions, 10 splits, $\eta\in\{0,.25,.5,.75,1\}$ and the learned reference | No dataset gains significantly over $\eta=0$. Δ AUPRC: Reddit +0.01, Weibo −0.74, Amazon +0.62, YelpChi −0.52, Tolokers −0.82, Questions −0.20; pooled 19 wins, 17 ties, 24 losses. Signing hurts on Weibo at large $\eta$ (89.6 at 0, 77.9 at 0.75) | `output/phase1/eta_grid/summary.md`; 0.13 GPU-hours. Run in the working tree by another session; its code (`run_eta_grid.py`, the new default of `main_gadbench.py`) and its write-up are not committed on this branch yet |
+
+Reading for this branch: with the current Phase 1 there is nothing for any $\eta$ rule to find. This is item A4 closed for the validation rule (outcome B), and it is the measured ceiling of the routes that keep the current calibrator.
+
+## Done: synthetic
+
+All on the CPU. The graphs are generated from the model the method assumes, so these are checks of mechanisms, not evidence that the method works on data.
+
+| Script | What it checks | Result |
+| --- | --- | --- |
+| `check_interface.py` | N1, N5–N7, N13–N16 numerically | All pass. Theorem 4 against Monte Carlo within 1%; identities to machine precision; N7's "iff" fails without $\sum_vc_v>0$ in 106 of 1,979 random nodes; the optimum of N7 is above 1 in 515 of 1,780 |
+| `operator_learning_toy.py` | Operator learned by variable projection (closed-form readout, leave-one-out loss) | Three starts end within 0.03 (0.6 for the paper's training). Oracle and 20%-flipped oracle scores: test AUPRC 0.72 to 0.95–1.00. Unsigned operator with a learned self-loop: 0.784 against 0.718, and the calibrated-score gain disappears against it. Shuffled scores still move the operator and lower test AUPRC |
+| `eta_manifold_aux_toy.py` | Global $\eta$ from the off-manifold sign target (N16) | Without splitting the features the estimate is about 3 whatever the data. With the split and 2-hop charts both null controls return about 0. The estimate is noisy (0.29 ± 0.37 against 0.75 ± 0.12 for the fit to the true signs). Real scores sign no better than shuffled ones |
+| `eta_local_toy.py` | Local $\eta$ around the global estimate, nested levels with shrinkage | Global estimate reaches 59% to 92% of the oracle global fit (robust charts). Local levels gain nothing measurable even when fitted to the true signs. The held-out auxiliary loss keeps falling as the model gets more local while the true error rises |
+| `toy_chart_em.py` | Chart model against the one-hop descriptor | Cannot run here: its `toy` module was not carried over. The table in the note (chart coordinates 0.928 / 0.571 against raw features 0.745 / 0.202, unsigned) is unverified on this machine |
+
+## Planned, by gate
+
+Costs use the measured speed: one configuration on seven datasets and 10 splits is about 0.25 GPU-hours; the six-dataset grid with six runs per split took 0.13.
+
+### Gate 0: does the reported gain exist under a clean protocol?
+
+| ID | Experiment | Measures | Cost |
+| --- | --- | --- | --- |
+| R0 | WSDM code (`GADBench-master`, `ECHOGAD`) on the shipped splits, with its own BWGNN as the reference; and the rebuilt code with the legacy options (`--edge_target legacy --lambda_p … --edge_pos_weight 1 --train_on_self_loops 1 --no_symmetrize`) | Whether the WSDM table reproduces, and which setting carries the difference | 1 day, under 0.5 GPU-hours |
+| F1 | Lazy BWGNN: $\eta=0$ with the self-loop weight selected on validation from a small grid | How much of any gain from $\eta$ is a self-loop effect | 0.3 GPU-hours |
+| A1 | Carrier control: BWGNN with $s_u$ (mean cross-fitted score on a node's edges) as an extra feature | Whether the scores act as node evidence or as signs | 0.25 GPU-hours |
+
+Pass: a paired gain over the same-code reference with p below 0.05 on at least three datasets, which survives F1 and A1.
+
+### Gate 1: is there anything for the new Phase 1 to use?
+
+| ID | Experiment | Measures | Cost |
+| --- | --- | --- | --- |
+| G3 | Chart structure of the features: share of local variance in the top-$k$ local directions against the global ones; ball sizes at 1 and 2 hops; dimension after PCA | Whether Assumption C describes the data at all | CPU, hours |
+| G1 | Signature per graph, per relation (Amazon and YelpChi have three each) and on balls or covariate strata; all labels, analysis only | Whether a local signature differs from the global one | CPU, hours |
+| A2 | Descriptor-block ablation of the current calibrator with `--exact_overlap`; within-node variance of the scores by class | Whether the structural block or the relations carry edge-specific information | 0.5 GPU-hours |
+| A3 | Lift test (N10) on the current scores, read with A1 | Whether Phase 1 is more than noise | minutes |
+
+Pass: local structure in the features on at least four graphs, and either a per-relation or local signature that differs from the global one, or an informative structural block.
+
+### Gate 2: do chart coordinates help BWGNN?
+
+| ID | Experiment | Measures | Cost |
+| --- | --- | --- | --- |
+| C1 | Charts in `BWGNN_codebase` (PCA where needed, capped balls, shrinkage, reweighted second pass, $\delta$ from the labeled anomalies) and a synthetic test | Implementation | 3–4 days, CPU |
+| D3a | BWGNN against BWGNN + chart coordinates, same Phase 2 | The first real result of the branch | 0.5 GPU-hours |
+| G2 | High-frequency energy ratio of the raw features, of $\ell_u$ and of the tangent coordinates | "The right-shift is off-manifold" on data | CPU |
+| D2 | Edge AUROC / AUPRC / Brier on unlabeled pairs: one-hop MLP, global metric, local chart | Phase 1 quality | minutes |
+
+Pass: a paired gain over BWGNN with p below 0.05 on at least three datasets and no significant loss on the others.
+
+### Gate 3: does local signing add to that?
+
+| ID | Experiment | Measures | Cost |
+| --- | --- | --- | --- |
+| H1 | Label-free local signature from the sign target (N16), synthetic first | Edge-specific prior without labels | CPU |
+| C2, D3b | Signed operator with constant, per-relation and local compatibility; variance-aware weights | The ablation ladder above D3a | 1–1.5 GPU-hours |
+| H5, A4 | Global $\hat\eta$ from the off-manifold target against the grid and the labeled-edge slope | Agreement of the estimators | 0.5 GPU-hours |
+| D4 | Default-to-BWGNN rule: how often it signs; wins / ties / losses; shuffled-score and 20%-flipped-oracle controls | The guarantee experiments | 0.5 GPU-hours |
+
+Pass: the signed rows beat D3a on at least two datasets and the controls behave (shuffled scores return BWGNN).
+
+### After the gates
+
+| ID | Experiment | Cost |
+| --- | --- | --- |
+| D5 | Main tables on seven datasets, T-Finance included; baselines RF-Graph, XGB-Graph, PRAT, GREET, a sheaf-diffusion model, BWGNN + $s_u$; runtime with Phase 1 charged | 5–10 GPU-hours, baselines included |
+| X6 | Label budget 20 to 1000 | 3 GPU-hours |
+| F2–F4 | Learned operator with guards (only if gate 3 passes and time allows) | 2 GPU-hours |
+
+Total for the full plan: about 15 to 20 GPU-hours, well inside the budget. Time, not compute, is the constraint.
+
+## Order and dates
+
+Assuming a deadline in late January 2027 (to be confirmed):
+
+| Period | Work |
+| --- | --- |
+| Nov 26 – Dec 2 | Gate 0 and gate 1 in parallel |
+| Dec 3 – Dec 9 | C1 and gate 2 |
+| Dec 10 – Dec 16 | Gate 3 |
+| Dec 17 – Jan 6 | Main tables, baselines, ablations, runtime |
+| Jan 7 – deadline | Writing, theory integration, appendix |
+
+If gate 1 or gate 2 fails, the remaining weeks go to the analysis paper described in `summary_open_loop.md`.
