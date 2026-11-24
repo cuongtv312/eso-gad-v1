@@ -41,6 +41,7 @@ These three decide what the paper can claim. Run on Amazon, YelpChi, Tolokers, Q
 - [ ] Carry over F1 (does a local signature differ from the global one?) and F2.1–F2.2 from the old list.
 - [ ] **A4. How $\eta$ is set (Section 4 of the note).** Cheap, and it decides how the paper speaks about $\eta$.
   - [x] Preview from the probe runs (Nov 25, no new run): a grid selected on validation AUPRC finds $\eta\in\{0.5, 0.8\}$ on every split with oracle or 20%-flipped oracle scores (YelpChi 0.974 against 0.227 at $\eta=0$ and 0.793 for the model left at its start). With the calibrated scores it gives +0.006 and +0.005 over $\eta=0$ and the validation gain does not predict the test gain (correlation 0.10 and −0.22).
+  - [x] Validation-selected grid implemented and run (Nov 25): `main_gadbench.py` now fixes $\eta$ and selects it from $\{0, .25, .5, .75, 1\}$ on validation AUPRC, ties to the smaller value; `run_eta_grid.py` on Reddit, Weibo, Amazon, YelpChi, Tolokers, Questions, 10 splits. No significant gain over $\eta=0$ anywhere (Δ AUPRC −0.82 to +0.62; 19 wins, 17 ties, 24 losses over 60 splits), and the validation gain of the best signed value (+2.5 to +3.4 points on four datasets) does not carry to the test set. Outcome B for this rule with the current calibrator. `theory-phase1/learn_eta_vs_fixed_eta.md` §9.
   - [ ] Implement the node-level estimator $\hat\eta_J$ (one signed step on standardized features, cross-fitted direction, grid search over $\eta$) and the paired lower bound for the gain over $\eta=0$. No training; test on the synthetic graph first.
   - [ ] Implement $\hat\eta_{\mathrm{LS}}$ on cross-fitted doubly-labeled edges with sampling-rate weights; report the number of such edges per split.
   - [ ] Agreement table per dataset and split: $\hat\eta_J$, $\hat\eta_{\mathrm{LS}}$, the validation-selected grid value, and the best fixed value in hindsight.
@@ -142,6 +143,23 @@ Purpose: make the learned spectral operator the central object. The readout is s
 - [ ] **F4. Real data** (needs a go-ahead): start-independence, operator trajectory and label frequency, controls, and the ladder BWGNN / lazy BWGNN / learned operator with ridge readout / learned operator with the network.
 - [ ] **F5. Theory**: identifiability of the operator loss in the one-step model (is its minimizer the deflection-optimal map of N7? the toy's oracle row stops at 0.58, not 1); the map family contains the optimal aggregator at all nodes at once; containment of lazy BWGNN.
 - [ ] **F6. Related work**: learned graph shift operators, bilevel graph-structure learning, signed attention weights. State exactly what is new here before it is called the central novelty.
+
+---
+
+## G. Off-manifold BWGNN (Section 6 of the note)
+
+Story: BWGNN's spectral operator on PRAT's geometry. PRAT (arXiv:2611.06265, NeurIPS 2026) uses the matrix of class-pair edge densities as an indefinite metric and attends by signed squared pseudo-distances; its signature is global and its weights are non-negative. Here the indefinite form is local and lies off the manifold of the normal data; it supplies the inputs and the signs of BWGNN's wavelet bank.
+
+- [x] N13 (edge interval): the log-odds of heterophily is convex in the difference of the two off-manifold evidences and concave in their sum, for every prior. Proved and checked (`check_interface.py`).
+- [x] N14 (two-class signature): PRAT's matrix is indefinite iff $\det C<0$. Estimate from the paper's dataset table (anomalies of average degree): definite on Amazon, YelpChi, T-Finance, Reddit, Weibo; indefinite on Tolokers; Questions undetermined.
+- [x] N15 (centring): a signed operator sends everything that is smooth over the graph to frequency $2w_-$, so its inputs must change sign with the class; the chart evidence does ($\ell_u\sim\mathcal N(\pm\Delta_u^2/2,\Delta_u^2)$). Proved and checked.
+- [ ] **G1. Measure the signature** per graph and per relation (Amazon and YelpChi have three relations each), and a local version on balls or covariate strata. This is F1 of the old list. It decides whether the operator half of the story stands: the signed operator needs places where the local signature differs from the global one.
+- [ ] **G2. "Right-shift is off-manifold" on data**: BWGNN's high-frequency energy ratio for the raw features, for the chart evidence $\ell_u$ and for the tangent coordinates, against the anomaly rate. Prediction: the shift is in $\ell_u$ and absent in the tangent coordinates. Needs C1 (charts).
+- [ ] **G3. Do the benchmark features have chart structure?** Share of local variance in the top-$k$ local eigen-directions against the global ones, per dataset. If not, the manifold story does not apply to that graph.
+- [ ] **G4. Ladder** (same Phase 2): BWGNN; BWGNN + chart coordinates; + signed by the interval with a global prior; + signed with a local signature; lazy BWGNN (F1) and BWGNN + $s_u$ (A1) as controls. Lead with whichever row carries the gain.
+- [ ] **G5. PRAT as a baseline** on Tolokers and Questions (both are in its tables), under the GADBench protocol.
+- [ ] **G6. Read the rest of the PRAT paper** (appendix A on two labels, the label-free variant, the limitations) before the related-work paragraph is written; the note's description rests on a partial read of the arXiv text.
+- Order of claims until G1 and A1 are in: off-manifold inputs to the spectral bank first, the signed operator on a local signature second.
 
 ---
 

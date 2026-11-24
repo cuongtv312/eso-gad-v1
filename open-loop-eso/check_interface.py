@@ -83,3 +83,41 @@ for trial in range(4000):
 print(f"N7, sum c <= 0: {cnt['neg']} nodes, of which rho <= 0 and still sup_eta J > J(1): {cnt['neg_viol']}")
 print(f"N7, sum c > 0 and rho > 0: {cnt['pos']} nodes, best eta above 1 in {cnt['above1']}; "
       f"share of the attainable gain lost with eta capped at 1, mean over those: {np.mean(lost):.3f}")
+
+# ---- checks added on Nov 25, 2026 (off-manifold design: N13-N15) ----
+# N13: the log-odds of heterophily is convex in d = l_u - l_v and concave in m = l_u + l_v for every prior,
+#      with f = log(2 pan / (paa + pnn)) - (t/2) m + (d^2 - (1 - t^2) m^2) / 8 near 0, t = (paa - pnn) / (paa + pnn).
+def logodds(lu, lv, paa, pan, pnn):
+    return np.log(2*pan*np.cosh((lu-lv)/2)) - np.log(paa*np.exp((lu+lv)/2) + pnn*np.exp(-(lu+lv)/2))
+worst_d, worst_m, worst_q, n_indef_prior = np.inf, -np.inf, 0, 0
+for trial in range(2000):
+    pr = rng.dirichlet([0.5, 1.0, 1.0, 3.0]); paa, pan, pnn = pr[0], (pr[1]+pr[2])/2, pr[3]
+    n_indef_prior += int(paa*pnn < pan**2)
+    d0, m0 = rng.normal(0, 3, 2); h = 1e-3
+    f = lambda d, m: logodds((m+d)/2, (m-d)/2, paa, pan, pnn)
+    worst_d = min(worst_d, (f(d0+h, m0) - 2*f(d0, m0) + f(d0-h, m0))/h**2)
+    worst_m = max(worst_m, (f(d0, m0+h) - 2*f(d0, m0) + f(d0, m0-h))/h**2)
+    t = (paa-pnn)/(paa+pnn); e = 0.05*rng.normal(size=2)
+    quad = np.log(2*pan/(paa+pnn)) - t/2*e[1] + (e[0]**2 - (1-t**2)*e[1]**2)/8
+    worst_q = max(worst_q, abs(f(e[0], e[1]) - quad))
+print(f"N13, saddle: min second derivative along d {worst_d:.2e} (> 0), max along m {worst_m:.2e} (< 0), "
+      f"second-order expansion error {worst_q:.1e}; priors with det C < 0 among the 2000: {n_indef_prior}")
+# N14: for two classes the PRAT signature matrix S = N^-1 E N^-1 is indefinite iff det C < 0
+agree = 0
+for trial in range(2000):
+    E = rng.integers(1, 2000, 3); n1, n2 = rng.integers(5, 500, 2)
+    S = np.array([[E[0]/n1**2, E[1]/(n1*n2)], [E[1]/(n1*n2), E[2]/n2**2]])
+    agree += int((np.linalg.eigvalsh(S).min() < 0) == (E[0]*E[2] < E[1]**2))
+print("N14, two-class signature indefinite iff det C < 0: agreement in", agree, "of 2000")
+# N15: x' L x = 1/2 sum |W_uv| (g_u - sign(W_uv) g_v)^2 with g = D^-1/2 x; the gauge-constant signal D^1/2 1 has
+#      frequency twice the weighted share of negative edges. Chart evidence: l ~ N(+-Delta^2/2, Delta^2).
+n = 60; A = np.triu((rng.random((n, n)) < 0.15).astype(float), 1); Wm = A*rng.uniform(-1, 1, (n, n)); Wm = Wm + Wm.T + np.eye(n)
+Dg = np.abs(Wm).sum(1); L = np.eye(n) - Wm/np.sqrt(np.outer(Dg, Dg)); x = rng.normal(size=n); g = x/np.sqrt(Dg)
+rhs = 0.5*(np.abs(Wm)*(g[:, None] - np.sign(Wm)*g[None, :])**2).sum()
+one = np.sqrt(Dg); freq = one@L@one/(one@one); neg = np.abs(Wm[Wm < 0]).sum()/np.abs(Wm).sum()
+print("N15, quadratic-form identity error:", abs(x@L@x - rhs), "| frequency of D^1/2 1:", round(freq, 6), "vs 2 x negative share:", round(2*neg, 6))
+dim = 8; T = np.linalg.qr(rng.normal(size=(dim, 3)))[0]; S = (T*np.array([9.0, 4.0, 2.0]))@T.T + 0.5*np.eye(dim)
+delta = rng.normal(size=dim); o = rng.normal(size=dim)*3; Delta2 = delta@np.linalg.solve(S, delta)
+for yv in (0, 1):
+    xs = o + yv*delta + rng.multivariate_normal(np.zeros(dim), S, 200000); l = (xs - o - delta/2)@np.linalg.solve(S, delta)
+    print(f"N15, chart evidence, class {yv}: mean {l.mean():.3f} (theory {(2*yv-1)*Delta2/2:.3f}), variance {l.var():.3f} (theory {Delta2:.3f})")

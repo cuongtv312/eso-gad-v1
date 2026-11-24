@@ -23,7 +23,7 @@
 
 \paragraph{Design in brief.} Phase~1 fits a \emph{local chart} of the normal data around every node (origin and tangent directions), reads each node's off-manifold displacement as evidence, and turns it into edge-type posteriors through a compatibility prior that may depend on label-free edge covariates. It passes to Phase~2 (i) the frozen scores $\qh_{uv}$ and (ii) the chart coordinates of the nodes. Phase~2 is the signed operator of the draft, with $\eta=0$ (BWGNN) kept as a certified fallback. Nothing flows back.
 
-\paragraph{Status.} \st{proved} = proof below; \st{checked} = also verified numerically. Results N5--N8 hold in the one-step linear setting of the draft's Theorem~4 and inherit its Assumption~2. Toy numbers (Sections~5 and~6) come from a synthetic model with a linear Phase~2. ``The draft'' is the paper on this branch, which has Theorems~1--8 and Corollaries~1--6; Theorem~8 and Corollary~6 are its Brier-score results. The numbers N1--N12 are local to this note and are not the candidate results N1--N10 of \texttt{theory-phase1/theory.md}. The note was checked on Nov~25, 2026; the changes are listed in \texttt{todo\_open\_loop.md}.
+\paragraph{Status.} \st{proved} = proof below; \st{checked} = also verified numerically. Results N5--N8 hold in the one-step linear setting of the draft's Theorem~4 and inherit its Assumption~2. Toy numbers (Sections~5 and~7) come from a synthetic model with a linear Phase~2. ``The draft'' is the paper on this branch, which has Theorems~1--8 and Corollaries~1--6; Theorem~8 and Corollary~6 are its Brier-score results. The numbers N1--N12 are local to this note and are not the candidate results N1--N10 of \texttt{theory-phase1/theory.md}. The note was checked on Nov~25, 2026; the changes are listed in \texttt{todo\_open\_loop.md}.
 
 %======================================================================
 \section{Phase 1: latent edge types on local charts}
@@ -226,6 +226,54 @@ Calibrated, shuffled over pairs & $.45/.45/.45$ & .718 & .698 & $.54/.55/.54$ & 
 (4) \emph{The negative control fails without a guard.} With shuffled scores the operator still moves ($\hat\eta$ has standard deviation $0.5$ over seeds) and test AUPRC falls. The leave-one-out loss is unbiased at a fixed operator ($0.527$ against $0.526$ on the unlabeled nodes at $\eta=0$) but optimistic once the operator is tuned on it: with the calibrated scores it falls to $0.460$ while the loss on the unlabeled nodes rises to $0.567$. A six-slope map overfits more than one $\eta$.
 
 \paragraph{What is therefore required.} A low-dimensional operator (one to three parameters per relation), the penalty towards BWGNN, and a decision that does not reuse the loss the operator was tuned on: the gain in $F$ must exceed its distribution under shuffled scores, or the comparison is made on validation labels (Section~4). Open: whether the minimizer of $F$ is the deflection-optimal map of Theorem~\ref{thm:eta} (in the toy the oracle row stops at $\eta\approx0.58$, not at $1$); a statement and proof of identifiability in the one-step model; whether learned graph shift operators and bilevel structure learning in the literature already cover this construction; and every real-data result.
+
+%======================================================================
+\section{Off-manifold BWGNN: BWGNN's spectral operator on PRAT's geometry}
+\paragraph{Background story.}
+\emph{BWGNN} reads anomalies in the graph spectrum: they shift spectral energy to high frequencies, and a bank of Beta wavelets on the unsigned Laplacian picks that band up. Its features are Euclidean and its operator is fixed.
+\emph{PRAT} (Choi et al., ``Learning Pseudo-Riemannian Manifolds for Heterophilic Graphs via Graph Signature'', NeurIPS 2026, arXiv:2611.06265) reads heterophily in geometry: the matrix $S_{\mathcal G}$ of class-pair edge densities, $s_{ij}=|E_{ij}|/(n_in_j)$, is used as a metric; when it has a negative eigenvalue the latent space is pseudo-Riemannian, and attention logits are signed squared pseudo-distances of embedding differences. Its signature is one global object and its attention weights are softmax outputs, hence non-negative.
+\emph{The gap.} In anomaly detection the classes are very unequal. Then the global signature can be positive definite even when every anomaly is surrounded by normal nodes (Proposition~\ref{prop:signature}; by estimate this is the case on five of the seven benchmark graphs), and PRAT's diagnosis reads ``homophilic'' on a camouflaged graph. The indefinite direction exists, but it is local, and it lies in one place: off the manifold of the normal data.
+\emph{The extension.} Keep BWGNN's wavelet bank and give it the geometry: (A) node inputs are off-manifold chart coordinates, (B) the Laplacian is signed by the pair's off-manifold interval under a local, PRAT-style compatibility prior, (C) the Beta wavelets act on that signed Laplacian. With flat charts and no signing the model is BWGNN.
+
+\begin{theorem}[Off-manifold sufficiency and the edge interval]\st{proved, checked}\label{thm:saddle}
+Under Assumption~C: (i) the posterior of the edge type given $(\bm x_u,\bm x_v)$ depends on the features only through the off-manifold evidences $(\ell_u,\ell_v)$ of Eq.~\eqref{eq:ell}. (ii) With $d=\ell_u-\ell_v$, $m=\ell_u+\ell_v$ and $t=(\paa-\pnn)/(\paa+\pnn)$, the log-odds of heterophily is
+\begin{align*}
+f(d,m)&=\log\bigl(2\pan\cosh\tfrac d2\bigr)-\log\bigl(\paa e^{m/2}+\pnn e^{-m/2}\bigr)\\
+&=\log\frac{2\pan}{\paa+\pnn}-\frac t2\,m+\frac18\bigl[d^2-(1-t^2)\,m^2\bigr]+O(|d|^4+|m|^3).
+\end{align*}
+It is convex in $d$ and concave in $m$ everywhere. Its quadratic part is an indefinite form of signature $(1,1)$ for every prior with $\paa\pnn>0$, whatever the sign of $\det\bm C$.
+\end{theorem}
+\begin{proof}
+(i) is Theorem~\ref{thm:chart}. (ii) $\partial_d^2\log\cosh(d/2)=\tfrac14\operatorname{sech}^2(d/2)>0$. For $g(m)=\log(\paa e^{m/2}+\pnn e^{-m/2})$, $g'(0)=t/2$ and $g''(m)=\tfrac14(1-\tau(m)^2)>0$ with $\tau(m)\in(-1,1)$ the same ratio at $m$.
+\end{proof}
+\noindent The heterophily of an edge is an \emph{interval} in the plane of the two off-manifold evidences: it grows with their difference and falls with their common position. The positive direction is the one PRAT uses, a quadratic form of the difference; for two nodes in one chart, $d=\bm\delta^{\top}\bm\Sigma^{-1}(\bm x_u-\bm x_v)$. The negative direction needs the chart origin, $m=\bm\delta^{\top}\bm\Sigma^{-1}(\bm x_u+\bm x_v-2\bm o-\bm\delta)$: it is the position of the pair relative to the manifold, which no function of the difference can see. Rare anomalies make it weak ($1-t^2\to0$) and replace it by the linear term $-\tfrac t2m$, the ``touches an anomaly'' effect of the draft's Proposition~2.
+
+\begin{proposition}[Two-class signature]\st{proved, checked}\label{prop:signature}
+For two classes, PRAT's matrix $S_{\mathcal G}$ is congruent to $\bm C$ (divide rows and columns by the class sizes). By Sylvester's law it is indefinite iff $\det\bm C<0$, i.e.\ iff $\pan>\sqrt{\paa\pnn}$, which is also the sign of the coupling in Theorem~\ref{thm:echo}. If anomalies are an edge-end share $a$ of the graph and a share $h_a$ of their edge ends goes to normal nodes, then $\pan=ah_a$, $\paa=a(1-h_a)$, $\pnn=1-a(1+h_a)$, and the signature is indefinite iff $a\,h_a^2>(1-h_a)(1-a(1+h_a))$.
+\end{proposition}
+\noindent For $h_a=0.8$ the condition is $a>0.20$. An estimate for the benchmark graphs, from the anomaly rates and edge heterophily of the draft's dataset table with $a$ set to the anomaly rate (anomalies of average degree): $\det\bm C>0$ on Amazon, YelpChi, T-Finance, Reddit and Weibo, $\det\bm C<0$ on Tolokers, and Questions is undetermined (its edge heterophily, $0.160$, exceeds twice its anomaly rate, so its anomalies cannot have average degree). The measured $S_{\mathcal G}$ per graph and per relation is item G1 of the to-do list.
+
+\begin{proposition}[Centring]\st{proved, checked}\label{prop:centring}
+(i) For any symmetric weights $\bm W$ with $D_u=\sum_v|W_{uv}|$, $\bm L=\bm I-\bm D^{-1/2}\bm W\bm D^{-1/2}$ and $\bm g=\bm D^{-1/2}\bm x$,
+$\bm x^{\top}\bm L\bm x=\tfrac12\sum_{u,v}|W_{uv}|\,(g_u-\operatorname{sgn}(W_{uv})\,g_v)^2$.
+Hence the signal that is constant in the gauge of the operator, $\bm D^{1/2}\bm1$, has frequency $2w_-$, where $w_-$ is the weighted share of negative edges: zero under the unsigned operator, and as high as the label signal was before signing once the signs are right.
+(ii) Under Assumption~C the chart evidence is class-centred: $\ell_u\mid y_u\sim\mathcal N\bigl(\yb_u\Delta_u^2/2,\ \Delta_u^2\bigr)$ with $\Delta_u^2=\bm\delta^{\top}\bm\Sigma_u^{-1}\bm\delta$ and $\yb_u=2y_u-1$. So $\ell_u/\Delta_u$ satisfies the draft's Assumption~1 with signal $\Delta_u/2$ and unit noise, and for any operator $\mathbb E[\bm\ell^{\top}\bm L\bm\ell\mid\bm y]=\bm s^{\top}\bm L\bm s+\sum_uL_{uu}\Delta_u^2$ with $s_u=\yb_u\Delta_u^2/2$: the label spectrum plus white noise.
+\end{proposition}
+\noindent Signing exchanges the two ends of the spectrum. By the draft's Theorem~2 the label signal goes to frequency $2\,\mathrm{Fr}$; by (i) everything that is smooth over the graph, the chart origins first of all, goes to frequency $2w_-$. A signed operator therefore needs inputs that change sign with the class, and the chart supplies them. This is why raw features failed under signing in the toy of Section~7 while chart coordinates did not, and it gives the manifold step a role inside the spectral design: \emph{BWGNN's right-shift is an off-manifold phenomenon}. In chart coordinates the anomaly signal sits at the label frequency over white noise, with a signal-to-noise ratio set by the Mahalanobis displacement $\Delta_u$; in raw coordinates the on-manifold variance and the drift of the origins are added to both.
+
+\paragraph{Design.}
+\begin{enumerate}
+\item \emph{Charts} (label-free): $\bm o_u$, $\bm T_u$, $\bm\Lambda_u$, $s_u^2$ on balls; $\bm\delta$ from the labeled anomalies (Section~1).
+\item \emph{Inputs}: chart coordinates $\bm\Sigma_u^{-1}(\bm x_u-\bm o_u-\tfrac12\bm\delta)$ and $\ell_u$, next to the raw features.
+\item \emph{Operator}: $W_{uv}=1-2\eta\,\qh_{uv}$ with $\qh_{uv}=\mathrm{sigm}\,f(d_{uv},m_{uv})$ and a compatibility prior $\bm C_{uv}$ that is a \emph{local} signature: one $S_{\mathcal G}$ per relation or per stratum of label-free edge covariates, estimated from the training labels by EM. The strength $\eta$ is set as in Section~4, or the map is learned as in Section~5.
+\item \emph{Spectral bank}: the Beta wavelets of BWGNN on $\bm L_\eta$, then the readout.
+\item \emph{Containment}: flat charts ($\bm o_u\equiv\bm o$, $\bm\Sigma_u\equiv\sigma^2\bm I$) and $\eta=0$ give BWGNN on affinely transformed features.
+\end{enumerate}
+
+\paragraph{What the evidence so far says about this story.}
+(a) The part that is supported is the input: in the toy most of the chart's value reaches Phase~2 as node coordinates. (b) An interval built from the two endpoints alone is mostly echo (Corollary~\ref{cor:echo}); with a definite global signature its coupling is positive and small. The operator half of the story holds only where the \emph{local} signature differs from the global one, which is not yet measured (G1). (c) On Amazon and YelpChi with 100 labels, better edge targets from node evidence did not improve detection (the ver02 comparison on the branch \texttt{dtu}). (d) Whether the handcrafted features of the benchmark graphs have chart structure at all is open, and $\bm\delta$ has to be estimated from 20 anomalies. The safe order of claims is therefore: off-manifold inputs to the spectral bank first, the signed operator on a local signature second and conditional on G1 and the carrier control.
+
+\paragraph{Against PRAT.} PRAT is a baseline on Tolokers and Questions, which are in its own tables. What differs here: the indefinite form is local and is derived from a generative model of the features, not read from the global class-pair densities; it has a second, non-difference direction; weights can be negative, so an edge is signed and not only down-weighted (Theorem~4(ii)--(iii) of the draft); and the result feeds a spectral filter bank. The description of PRAT above rests on the arXiv text, of which the appendix and the limitations section were not read.
 
 %======================================================================
 \section{Toy evidence}
