@@ -16,7 +16,7 @@ ESO-GAD redesigned so that nothing flows back from the node classifier into the 
 | Finding | Evidence | Kind |
 | --- | --- | --- |
 | The learned $\eta$ is its start value | Probe on Amazon and YelpChi: 0.2 / 0.5 / 0.8 end at 0.21 / 0.52 / 0.81 and 0.22 / 0.55 / 0.81; four measured causes | real data |
-| With the current calibrator no $\eta$ beats $\eta=0$ | Fixed-$\eta$ grid, six datasets, 10 splits: Δ AUPRC between −0.82 and +0.62, no p below 0.07, 19 wins / 17 ties / 24 losses | real data (run in the working tree on Nov 25, write-up in `theory-phase1/` not committed yet) |
+| With the current calibrator no $\eta$ beats $\eta=0$ | Fixed-$\eta$ grid, six datasets, 10 splits: Δ AUPRC between −0.82 and +0.62, no p below 0.07, 19 wins / 17 ties / 24 losses | real data (`theory-phase1/learn_eta_vs_fixed_eta.md` §9) |
 | Selection finds $\eta$ where the scores carry signal | Same probe runs read as a grid: with 20%-flipped oracle scores, YelpChi 0.974 against 0.227 at $\eta=0$ | real data, oracle scores |
 | N1–N16: edge posterior on charts, echo decomposition, transfer and dominance, what one $\eta$ recovers, guarantees against BWGNN, edge interval, centring, label-free sign target | proofs, `check_interface.py` | theory |
 | Signs built from the two endpoints alone carry no neighbor information | Corollary N4; in two toys real scores sign no better than shuffled ones | theory + synthetic |

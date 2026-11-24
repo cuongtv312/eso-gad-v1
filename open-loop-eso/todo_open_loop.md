@@ -26,7 +26,7 @@ Not before gate 3: more $\eta$ mechanisms (blocks F and H beyond H1). Three synt
 
 Closed on Nov 25:
 - [x] $\eta$ is not learned by the node loss (probe).
-- [x] A4 for the validation rule: the fixed-$\eta$ grid on six datasets gives no gain over $\eta=0$ (Δ AUPRC −0.82 to +0.62; 19 wins, 17 ties, 24 losses). Run in the working tree by another session; code and write-up not committed on this branch yet.
+- [x] A4 for the validation rule: the fixed-$\eta$ grid on six datasets gives no gain over $\eta=0$ (Δ AUPRC −0.82 to +0.62; 19 wins, 17 ties, 24 losses). Write-up in `theory-phase1/learn_eta_vs_fixed_eta.md` §9; code `run_eta_grid.py`.
 - [x] Note checked; N6 and N7 corrected; N13–N16 added.
 
 ---
