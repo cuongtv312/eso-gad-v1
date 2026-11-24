@@ -121,3 +121,11 @@ delta = rng.normal(size=dim); o = rng.normal(size=dim)*3; Delta2 = delta@np.lina
 for yv in (0, 1):
     xs = o + yv*delta + rng.multivariate_normal(np.zeros(dim), S, 200000); l = (xs - o - delta/2)@np.linalg.solve(S, delta)
     print(f"N15, chart evidence, class {yv}: mean {l.mean():.3f} (theory {(2*yv-1)*Delta2/2:.3f}), variance {l.var():.3f} (theory {Delta2:.3f})")
+
+# ---- check added on Nov 25, 2026 (N16: the product of two off-manifold evidences is an unbiased sign target) ----
+N = 400000; D2u, D2v = 1.3, 0.7                       # Mahalanobis scales of the two endpoints
+yu = rng.random(N) < 0.3; yv = np.where(rng.random(N) < 0.6, yu, ~yu)
+lu = (2*yu-1)*D2u/2 + rng.normal(size=N)*np.sqrt(D2u); lv = (2*yv-1)*D2v/2 + rng.normal(size=N)*np.sqrt(D2v)
+s_hat = 4*lu*lv/(D2u*D2v)
+print("N16, mean of the product target on homophilic / heterophilic edges:", round(s_hat[yu == yv].mean(), 3), "/",
+      round(s_hat[yu != yv].mean(), 3), "(theory +1 / -1); its standard deviation:", round(s_hat.std(), 2))

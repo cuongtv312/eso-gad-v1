@@ -23,7 +23,7 @@
 
 \paragraph{Design in brief.} Phase~1 fits a \emph{local chart} of the normal data around every node (origin and tangent directions), reads each node's off-manifold displacement as evidence, and turns it into edge-type posteriors through a compatibility prior that may depend on label-free edge covariates. It passes to Phase~2 (i) the frozen scores $\qh_{uv}$ and (ii) the chart coordinates of the nodes. Phase~2 is the signed operator of the draft, with $\eta=0$ (BWGNN) kept as a certified fallback. Nothing flows back.
 
-\paragraph{Status.} \st{proved} = proof below; \st{checked} = also verified numerically. Results N5--N8 hold in the one-step linear setting of the draft's Theorem~4 and inherit its Assumption~2. Toy numbers (Sections~5 and~7) come from a synthetic model with a linear Phase~2. ``The draft'' is the paper on this branch, which has Theorems~1--8 and Corollaries~1--6; Theorem~8 and Corollary~6 are its Brier-score results. The numbers N1--N12 are local to this note and are not the candidate results N1--N10 of \texttt{theory-phase1/theory.md}. The note was checked on Nov~25, 2026; the changes are listed in \texttt{todo\_open\_loop.md}.
+\paragraph{Status.} \st{proved} = proof below; \st{checked} = also verified numerically. Results N5--N8 hold in the one-step linear setting of the draft's Theorem~4 and inherit its Assumption~2. Toy numbers (Sections~5, 7 and~8) come from a synthetic model with a linear Phase~2. ``The draft'' is the paper on this branch, which has Theorems~1--8 and Corollaries~1--6; Theorem~8 and Corollary~6 are its Brier-score results. The numbers N1--N12 are local to this note and are not the candidate results N1--N10 of \texttt{theory-phase1/theory.md}. The note was checked on Nov~25, 2026; the changes are listed in \texttt{todo\_open\_loop.md}.
 
 %======================================================================
 \section{Phase 1: latent edge types on local charts}
@@ -259,7 +259,7 @@ $\bm x^{\top}\bm L\bm x=\tfrac12\sum_{u,v}|W_{uv}|\,(g_u-\operatorname{sgn}(W_{u
 Hence the signal that is constant in the gauge of the operator, $\bm D^{1/2}\bm1$, has frequency $2w_-$, where $w_-$ is the weighted share of negative edges: zero under the unsigned operator, and as high as the label signal was before signing once the signs are right.
 (ii) Under Assumption~C the chart evidence is class-centred: $\ell_u\mid y_u\sim\mathcal N\bigl(\yb_u\Delta_u^2/2,\ \Delta_u^2\bigr)$ with $\Delta_u^2=\bm\delta^{\top}\bm\Sigma_u^{-1}\bm\delta$ and $\yb_u=2y_u-1$. So $\ell_u/\Delta_u$ satisfies the draft's Assumption~1 with signal $\Delta_u/2$ and unit noise, and for any operator $\mathbb E[\bm\ell^{\top}\bm L\bm\ell\mid\bm y]=\bm s^{\top}\bm L\bm s+\sum_uL_{uu}\Delta_u^2$ with $s_u=\yb_u\Delta_u^2/2$: the label spectrum plus white noise.
 \end{proposition}
-\noindent Signing exchanges the two ends of the spectrum. By the draft's Theorem~2 the label signal goes to frequency $2\,\mathrm{Fr}$; by (i) everything that is smooth over the graph, the chart origins first of all, goes to frequency $2w_-$. A signed operator therefore needs inputs that change sign with the class, and the chart supplies them. This is why raw features failed under signing in the toy of Section~7 while chart coordinates did not, and it gives the manifold step a role inside the spectral design: \emph{BWGNN's right-shift is an off-manifold phenomenon}. In chart coordinates the anomaly signal sits at the label frequency over white noise, with a signal-to-noise ratio set by the Mahalanobis displacement $\Delta_u$; in raw coordinates the on-manifold variance and the drift of the origins are added to both.
+\noindent Signing exchanges the two ends of the spectrum. By the draft's Theorem~2 the label signal goes to frequency $2\,\mathrm{Fr}$; by (i) everything that is smooth over the graph, the chart origins first of all, goes to frequency $2w_-$. A signed operator therefore needs inputs that change sign with the class, and the chart supplies them. This is why raw features failed under signing in the toy of Section~8 while chart coordinates did not, and it gives the manifold step a role inside the spectral design: \emph{BWGNN's right-shift is an off-manifold phenomenon}. In chart coordinates the anomaly signal sits at the label frequency over white noise, with a signal-to-noise ratio set by the Mahalanobis displacement $\Delta_u$; in raw coordinates the on-manifold variance and the drift of the origins are added to both.
 
 \paragraph{Design.}
 \begin{enumerate}
@@ -274,6 +274,47 @@ Hence the signal that is constant in the gauge of the operator, $\bm D^{1/2}\bm1
 (a) The part that is supported is the input: in the toy most of the chart's value reaches Phase~2 as node coordinates. (b) An interval built from the two endpoints alone is mostly echo (Corollary~\ref{cor:echo}); with a definite global signature its coupling is positive and small. The operator half of the story holds only where the \emph{local} signature differs from the global one, which is not yet measured (G1). (c) On Amazon and YelpChi with 100 labels, better edge targets from node evidence did not improve detection (the ver02 comparison on the branch \texttt{dtu}). (d) Whether the handcrafted features of the benchmark graphs have chart structure at all is open, and $\bm\delta$ has to be estimated from 20 anomalies. The safe order of claims is therefore: off-manifold inputs to the spectral bank first, the signed operator on a local signature second and conditional on G1 and the carrier control.
 
 \paragraph{Against PRAT.} PRAT is a baseline on Tolokers and Questions, which are in its own tables. What differs here: the indefinite form is local and is derived from a generative model of the features, not read from the global class-pair densities; it has a second, non-difference direction; weights can be negative, so an edge is signed and not only down-weighted (Theorem~4(ii)--(iii) of the draft); and the result feeds a spectral filter bank. The description of PRAT above rests on the arXiv text, of which the appendix and the limitations section were not read.
+
+%======================================================================
+\section{Learning $\eta$ from the local manifold with an auxiliary loss}
+\paragraph{Idea.} The chart gives every edge a label-free estimate of its true sign, so the strength can be trained on all edges, with a loss that the node classifier's weights do not enter.
+\begin{proposition}[Label-free sign target]\st{proved, checked}\label{prop:aux}
+Under Assumption~C let $\hat s_{uv}=4\,\ell_u\ell_v/(\Delta_u^2\Delta_v^2)$. Then $\mathbb E[\hat s_{uv}\mid\bm y]=\yb_u\yb_v$. Consequently:
+(i) if the scores $\hat c_{uv}=1-2\qh_{uv}$ are independent of the noise in $\ell_u,\ell_v$ given the labels, the auxiliary loss
+\[
+\mathcal L_{\mathrm{aux}}(\alpha,\beta)=\sum_{(u,v)\in\mathcal E}\bigl(\alpha+\beta\,\hat c_{uv}-\hat s_{uv}\bigr)^2
+\]
+has, in expectation, the same minimizer as the fit to the true signs, and $\eta=\beta/(\alpha+\beta)$ is the strength for which $1-2\eta\qh$ is proportional to $\alpha+\beta\hat c$ (the pooled form of the projection in Theorem~\ref{thm:eta});
+(ii) for every label-free edge covariate $\bm z^s_{uv}$, $\mathbb E[\hat s_{uv}\mid\bm z^s_{uv}]=1-2\Pr[y_u\neq y_v\mid\bm z^s_{uv}]$: the same target estimates the heterophily rate of every covariate stratum, i.e.\ the local signature, without labels.
+\end{proposition}
+\begin{proof}
+Proposition~\ref{prop:centring}(ii) gives $\mathbb E[\ell_u\mid y_u]=\yb_u\Delta_u^2/2$, and the noise is independent across nodes. For (i), expand the square: the terms that contain $\hat s$ are linear in it, except $\hat s^2$, which is free of $(\alpha,\beta)$.
+\end{proof}
+\noindent The loss is quadratic in two numbers and summed over all edges. It has no start value, the classifier cannot interpolate it, and uninformative scores give $\beta=0$, hence $\eta=0$ and BWGNN. It can be added to the training loss with a weight, or solved in closed form before training; the result is the same. Restricting the sum to the edges inside the $r$-hop ball of a node gives a local strength $\eta_u$. The radius enters twice: as the radius of the chart, which sets the quality of $\ell_u$, and as the radius of the ball over which $\eta$ is fitted.
+
+\paragraph{The independence condition is not optional.} If the scores and the target use the same feature noise, their correlation is built in. The whitened chart coordinates are therefore split into two blocks: scores from one, target and propagated signal from the other. This is the split construction of the Remark in Section~2.
+
+\paragraph{Toy check (\texttt{eta\_manifold\_aux\_toy.py}).} 3{,}000 nodes in communities with their own charts, 8\% camouflaged anomalies, 100 labels used only for $\bm\delta$, charts fitted label-free on $r$-hop balls, 5 seeds. Mean (standard deviation over seeds) of the estimated strength:
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}\toprule
+ & \multicolumn{2}{c}{1-hop charts} & \multicolumn{2}{c}{2-hop charts}\\
+Setting & aux.\ loss & fit to true signs & aux.\ loss & fit to true signs\\\midrule
+Split blocks & $0.42\ (0.56)$ & $0.73\ (0.08)$ & $0.29\ (0.37)$ & $0.75\ (0.12)$\\
+No split & $3.50\ (0.04)$ & $0.86\ (0.10)$ & $3.09\ (0.09)$ & $0.87\ (0.12)$\\
+Split, scores shuffled (should be 0) & $0.25\ (0.49)$ & $0.02\ (0.03)$ & $0.03\ (0.03)$ & $0.00\ (0.00)$\\
+Split, random direction for $\bm\delta$ (should be 0) & $0.00\ (0.00)$ & $0.10\ (0.08)$ & $0.01\ (0.03)$ & $0.06\ (0.07)$\\
+No split, random direction & $3.69\ (0.08)$ & $0.08\ (0.05)$ & $3.31\ (0.17)$ & $0.02\ (0.03)$\\\bottomrule
+\end{tabular}\end{center}
+\noindent Reading.
+(1) Without the split the estimate is about $3$ whatever the data, also when the direction carries no class information.
+(2) With the split and 2-hop charts both null controls return a strength near $0$. With 1-hop charts (17 nodes for 16 dimensions) the shuffled control is not reliable.
+(3) The estimate is too noisy to be used as it is: its standard deviation over seeds is as large as its mean, and in some seeds the fitted slope is negative and the strength is clipped at $0$. The cause is the weakness of the target, not a bias: the target block has $\Delta^2\approx1$, so the product has a standard deviation of several units per edge, against a signal of $\pm1$; the noise of neighbors and of the two blocks is uncorrelated as assumed (correlations below $0.05$ and $0.1$).
+(4) A strength fitted per ball follows the per-ball fit to the true signs with a correlation of $0.2$: a ball has too few edges.
+(5) In this toy the scores are built from the endpoint evidence alone. One signed step then separates the classes no better with the real scores than with shuffled ones ($1.246$ against $1.252$ at $\eta=1$, from $1.205$ at $\eta=0$): what $\eta$ changes is the weight of the self-loop, as in Section~5, and there is nothing else for a strength to find (Corollary~\ref{cor:echo}).
+
+\paragraph{What follows.}
+\emph{For $\eta$:} the auxiliary loss gives an identified, label-free strength with BWGNN as its null value, but it needs many edges or a strong target. A local strength should not be fitted ball by ball; it should be a function of a few chart statistics with globally fitted coefficients. The theory names the statistic: for neighbors of unequal quality the optimal weight on the raw evidence is $c_v/(1+\kappa_v(1-c_v^2))$ with $\kappa_v=\Delta_v^2/4$ (Proposition~\ref{prop:kappa} with the chart's own signal level), so the local manifold enters through $\Delta_v$ and no strength parameter is left at all.
+\emph{For Phase~1:} part~(ii) is the more useful half. The same target, regressed on relation types and structural covariates, estimates the local signature on all edges without labels. That is the edge-specific information the operator lacks (item G1), and edge covariates are free of feature noise, so no split is needed there.
 
 %======================================================================
 \section{Toy evidence}

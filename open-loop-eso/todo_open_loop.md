@@ -163,6 +163,22 @@ Story: BWGNN's spectral operator on PRAT's geometry. PRAT (arXiv:2611.06265, Neu
 
 ---
 
+## H. Learning $\eta$ from the local manifold with an auxiliary loss (Section 7 of the note)
+
+The product of the two off-manifold evidences of an edge, $\hat s_{uv}=4\ell_u\ell_v/(\Delta_u^2\Delta_v^2)$, is an unbiased, label-free estimate of the edge's true sign (N16). The auxiliary loss fits the operator weight to it on all edges; $\eta=\beta/(\alpha+\beta)$.
+
+- [x] N16 proved and checked. The loss has no start value, cannot be interpolated by the classifier, and returns $\eta=0$ (BWGNN) for uninformative scores.
+- [x] Toy (`eta_manifold_aux_toy.py`): without splitting the features into a score block and a target block the estimate is about 3 whatever the data; with the split and 2-hop charts both null controls return about 0; 1-hop charts are too small for the shuffled control.
+- [x] Toy: the estimate is too noisy as it is (0.29 ± 0.37 against 0.75 ± 0.12 for the fit to the true signs), because the target is weak ($\Delta^2\approx1$). A strength fitted per ball tracks the truth with correlation 0.2.
+- [x] Toy: with scores built from the endpoint evidence alone, signing separates the classes no better than with shuffled scores. There is nothing for $\eta$ to find until the scores carry edge-specific information.
+- [ ] **H1. Use the target for the local signature first** (N16(ii)): regress $\hat s_{uv}$ on relation types and structural covariates to get a label-free heterophily rate per stratum. This is G1 without labels, and it needs no feature split. Synthetic test with a planted covariate, then real data.
+- [ ] **H2. Lower the variance of the target**: more blocks with rotation, evidence averaged over repeated splits, robust loss; report the standard error of $\eta$ next to it.
+- [ ] **H3. Local strength as a function of chart statistics**, not per ball: weights $c_v/(1+\kappa_v(1-c_v^2))$ with $\kappa_v=\tau\Delta_v^2/4$ and one coefficient $\tau$ fitted globally ($\tau=1$ is the theory, $\tau=0$ the soft signs).
+- [ ] **H4. Radius**: chart radius 1 or 2 hops against ball size and dimension (reduce dimension first on small balls); the radius of the fitting ball for $\eta$ is a separate choice and should be larger.
+- [ ] Depends on C1 (charts) and on G3 (do the benchmark features have chart structure).
+
+---
+
 ## E. Risks to watch
 - Chart fitting on sparse or very high-degree graphs (ball size, memory on T-Finance).
 - 20 labeled anomalies for a `d`-dimensional `delta`: reduce dimension first; report sensitivity to the label draw.
