@@ -39,6 +39,14 @@ These three decide what the paper can claim. Run on Amazon, YelpChi, Tolokers, Q
   - The test detects node-class information, which can be pure echo (Corollary N4). The paper's edge target estimates "touches an anomaly" (Proposition 2), so the current scores are expected to pass while fixed $\eta=1$ does not beat $\eta=0$ on Amazon or YelpChi (0.830 against 0.824, 0.251 against 0.227, five splits). Read A3 together with A1, never alone.
   - "Lift" here is a difference of class means of $s_u$. It is not the node-wise lift of `learn_eta_vs_fixed_eta.md` §2.2 (contrast inside a node's edges), which is what A2's within-node resolution measures.
 - [ ] Carry over F1 (does a local signature differ from the global one?) and F2.1–F2.2 from the old list.
+- [ ] **A4. How $\eta$ is set (Section 4 of the note).** Cheap, and it decides how the paper speaks about $\eta$.
+  - [x] Preview from the probe runs (Nov 25, no new run): a grid selected on validation AUPRC finds $\eta\in\{0.5, 0.8\}$ on every split with oracle or 20%-flipped oracle scores (YelpChi 0.974 against 0.227 at $\eta=0$ and 0.793 for the model left at its start). With the calibrated scores it gives +0.006 and +0.005 over $\eta=0$ and the validation gain does not predict the test gain (correlation 0.10 and −0.22).
+  - [ ] Implement the node-level estimator $\hat\eta_J$ (one signed step on standardized features, cross-fitted direction, grid search over $\eta$) and the paired lower bound for the gain over $\eta=0$. No training; test on the synthetic graph first.
+  - [ ] Implement $\hat\eta_{\mathrm{LS}}$ on cross-fitted doubly-labeled edges with sampling-rate weights; report the number of such edges per split.
+  - [ ] Agreement table per dataset and split: $\hat\eta_J$, $\hat\eta_{\mathrm{LS}}$, the validation-selected grid value, and the best fixed value in hindsight.
+  - [ ] Controls for the decision rule: shuffled scores (must return BWGNN), 20%-flipped oracle scores (must sign).
+  - Outcome A: the estimators agree and the rule signs where the fixed-$\eta$ curve has a gain. The paper says "$\eta$ is estimated in Phase 1" and shows the agreement.
+  - Outcome B: they disagree or the rule returns BWGNN everywhere. With the current calibrator $\eta$ is not worth a parameter; the claim has to wait for the new Phase 1 (B–D).
 
 **Decision after A:**
 | A1 | A2 | Action |
@@ -81,7 +89,7 @@ These three decide what the paper can claim. Run on Amazon, YelpChi, Tolokers, Q
 ### C3. Phase 2
 - [ ] Feed chart coordinates (concatenated with raw features) into the encoder.
 - [ ] Optional: variance-aware weights with a learnable `kappa >= 0` (Prop. N8).
-- [ ] `eta` selection: **not learned** (Check of Nov 25). Two candidates, both fixed before Phase 2: the least-squares slope of Corollary 6(iii) on cross-fitted doubly-labeled edges (needs a fallback where those are few; the Nov 18 count on the earlier machine was 4 on Questions, 6 on Reddit and 50 on YelpChi in split 0, not re-counted here), and a grid `{0, .25, .5, .75, 1}` selected on validation AUPRC (N12). The learned variant stays as an ablation with its start value stated.
+- [ ] `eta` selection: **not learned** (Check of Nov 25); the procedure is Section 4 of the note and A4 above. Two candidates, both fixed before Phase 2: the least-squares slope of Corollary 6(iii) on cross-fitted doubly-labeled edges (needs a fallback where those are few; the Nov 18 count on the earlier machine was 4 on Questions, 6 on Reddit and 50 on YelpChi in split 0, not re-counted here), and a grid `{0, .25, .5, .75, 1}` selected on validation AUPRC (N12). The learned variant stays as an ablation with its start value stated.
 - [ ] Fallback rule: lift test (N10) on training labels; certified comparison with BWGNN (N11) on a part of the validation set not used for early stopping. (GADBench uses all 100 validation labels for early stopping. Holding out 50 gives a radius of 0.30 at $\delta=0.1$ and halves the early-stopping set.)
 - [ ] Make the `eta = 0` member literally BWGNN (same readout) or include BWGNN itself as a candidate.
 
@@ -112,6 +120,7 @@ Each step must be justified by its own row; if "BWGNN + chart coordinates" takes
 ### D4. "Not worse than BWGNN"
 - [ ] Paired comparison with BWGNN per dataset and split: wins / ties / losses, mean difference with a paired test.
 - [ ] How often the lift test and the certified rule select the signed model; resulting performance of the safeguarded method.
+- [ ] The same for the decision rule of Section 4 of the note (node-level bound, then validation): how often it signs, and wins / ties / losses of the safeguarded method.
 - [ ] Negative control: shuffle `q_hat` across edges; the safeguarded method should return BWGNN.
 
 ### D5. Main tables (only after D2–D4)

@@ -23,7 +23,7 @@
 
 \paragraph{Design in brief.} Phase~1 fits a \emph{local chart} of the normal data around every node (origin and tangent directions), reads each node's off-manifold displacement as evidence, and turns it into edge-type posteriors through a compatibility prior that may depend on label-free edge covariates. It passes to Phase~2 (i) the frozen scores $\qh_{uv}$ and (ii) the chart coordinates of the nodes. Phase~2 is the signed operator of the draft, with $\eta=0$ (BWGNN) kept as a certified fallback. Nothing flows back.
 
-\paragraph{Status.} \st{proved} = proof below; \st{checked} = also verified numerically. Results N5--N8 hold in the one-step linear setting of the draft's Theorem~4 and inherit its Assumption~2. Toy numbers (Section~4) come from a synthetic model with a linear Phase~2. ``The draft'' is the paper on this branch, which has Theorems~1--8 and Corollaries~1--6; Theorem~8 and Corollary~6 are its Brier-score results. The numbers N1--N12 are local to this note and are not the candidate results N1--N10 of \texttt{theory-phase1/theory.md}. The note was checked on Nov~25, 2026; the changes are listed in \texttt{todo\_open\_loop.md}.
+\paragraph{Status.} \st{proved} = proof below; \st{checked} = also verified numerically. Results N5--N8 hold in the one-step linear setting of the draft's Theorem~4 and inherit its Assumption~2. Toy numbers (Section~5) come from a synthetic model with a linear Phase~2. ``The draft'' is the paper on this branch, which has Theorems~1--8 and Corollaries~1--6; Theorem~8 and Corollary~6 are its Brier-score results. The numbers N1--N12 are local to this note and are not the candidate results N1--N10 of \texttt{theory-phase1/theory.md}. The note was checked on Nov~25, 2026; the changes are listed in \texttt{todo\_open\_loop.md}.
 
 %======================================================================
 \section{Phase 1: latent edge types on local charts}
@@ -150,6 +150,45 @@ Theorem~\ref{thm:fallback} is distribution-free and holds for any Phase~1, but a
 \noindent\textbf{The guarantee stack.} Structural: BWGNN is in the family (\ref{prop:contain}). Model-based: the population-optimal $\eta$ never loses and recovers $\rho_u^2$ of the gain (\ref{thm:dominance}, \ref{thm:eta}); endpoint-only scores neither help nor inform (\ref{cor:echo}). Statistical: an uninformative Phase~1 is rejected with probability $1-\alpha$ (\ref{prop:lift}); a harmful one is deployed with probability at most $\delta$ (\ref{thm:fallback}).
 
 %======================================================================
+\section{Setting $\eta$ and selecting it against BWGNN}
+\paragraph{What can be defended.}
+(i) $\eta$ is a quantity of Phase~1, not a free weight: it is the slope that turns the scores into posterior soft signs (Corollary~3, Corollary~6(iii), Theorem~\ref{thm:eta}).
+(ii) The family is a segment with the baseline at one end: $\bm W^{(\eta)}=(1-\eta)\,\tilde{\bm A}+\eta\,\bm W^{(1)}$, so choosing $\eta$ is choosing how far to move from BWGNN towards the fully signed operator.
+(iii) The loss of the full model cannot identify it, and training leaves it at its start (paragraph ``Setting $\eta$'' in Section~2).
+The claim ``$\eta$ is learned jointly with the weights'' cannot be defended. The claim ``$\eta$ is estimated from the labels, with a criterion that the weights cannot absorb'' can.
+
+\paragraph{Three estimators.}
+\begin{itemize}
+\item \emph{Node level (primary).} For a labeled node $u$ let $\bm z_u(\eta)=\sum_vW^{(\eta)}_{uv}\bm x_v\big/\sum_v|W^{(\eta)}_{uv}|$ be one signed step on standardized features, with cross-fitted scores so that no score at $u$ depends on $y_u$ (Proposition~3). Let $\hat{\bm\mu}_{-u}$ be the difference of the class means of the raw features over the labeled nodes outside the fold of $u$, and $\hat J(\eta)$ the difference of the class means of $\langle\bm z_u(\eta),\hat{\bm\mu}_{-u}\rangle$ divided by its pooled standard deviation. Set $\hat\eta_J=\arg\max_{\eta}\hat J(\eta)$. This is the empirical form of the deflection that Theorem~\ref{thm:eta} maximizes. It is a search in one dimension with no trainable weight, so it cannot interpolate and does not depend on a start. It uses every edge of the labeled nodes.
+\item \emph{Edge level (cross-check).} The least-squares slope $\hat\eta_{\mathrm{LS}}$ of Corollary~6(iii) on cross-fitted doubly-labeled edges, weighted for the label sampling rates of Assumption~3. It needs enough such edges.
+\item \emph{Validation (cross-check).} One model per value of a small grid containing $0$, selected on validation AUPRC (Proposition~\ref{prop:grid}). In GADBench every baseline selects its hyperparameters this way.
+\end{itemize}
+If $\eta$ is an identified quantity, the three agree up to their noise. That agreement is the evidence to show, in place of a training curve.
+
+\paragraph{Decision rule, with BWGNN as the default.}
+\begin{enumerate}
+\item Compute $\hat\eta_J$ and a lower confidence bound for $\hat J(\hat\eta_J)-\hat J(0)$, paired over the labeled nodes, with $\hat\eta_J$ re-chosen inside each resample. If the bound is not positive, return BWGNN and train nothing else.
+\item Otherwise train the models at $\eta=0$ and $\eta=\hat\eta_J$ (optionally the grid).
+\item Deploy the signed model only if its validation AUPRC is not below that of $\eta=0$. Theorem~\ref{thm:fallback} on held-out labels turns this step into a certificate, at the price of power.
+\end{enumerate}
+Step~1 spends no validation label and has many edges per node behind it. Step~3 guards against a one-step criterion that does not carry over to the deep model. Two things should not be used: backpropagation through $\eta$, and a line search over $\eta$ with the weights of one trained model, because those weights are fitted to the $\eta$ they were trained with.
+One caution: $\hat J$ also rises when the scores only carry Phase~1's node belief (Corollary~\ref{cor:echo}). That is a real gain over BWGNN on raw features, but the carrier control (BWGNN with $s_u$ as a feature) decides whether it is a sign effect.
+
+\paragraph{Preview from runs that exist.}
+The probe of Nov~25 trained, on shipped splits 0--4, models whose $\eta$ at the selected epoch was within $0.07$ of $0.2$, $0.5$ or $0.8$, and models fixed at $0$ and $1$. Read as a grid selected on validation AUPRC (test AUPRC, mean over the five splits):
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llccccc@{}}\toprule
+Scores & Dataset & $\eta=0$ & start $0.5$ & selected & wins/ties/losses & corr.\ of val and test gain\\\midrule
+Calibrated & Amazon & .824 & .824 & .830 & 3/1/1 & $0.10$\\
+Calibrated & YelpChi & .227 & .238 & .232 & 3/1/1 & $-0.22$\\
+Oracle, 20\% flipped & Amazon & .824 & .941 & .968 & 5/0/0 & $0.76$\\
+Oracle, 20\% flipped & YelpChi & .227 & .793 & .974 & 5/0/0 & $0.92$\\
+Oracle & Amazon & .824 & .981 & .984 & 5/0/0 & $0.72$\\
+Oracle & YelpChi & .227 & .881 & .976 & 5/0/0 & $0.87$\\\bottomrule
+\end{tabular}\end{center}
+\noindent With informative scores the selection finds $\eta\in\{0.5,0.8\}$ on every split and beats both BWGNN and the model left at its start. With the current calibrated scores the validation gain does not predict the test gain, so an unguarded selection picks noise: this is the case the default-to-BWGNN rule is for. The grid for the oracle rows has no $\eta=1$ member, the oracle operator reveals the class through the neighborhood's net sign, and there are five splits; the node-level estimator has not been run.
+
+%======================================================================
 \section{Toy evidence}
 3{,}000 nodes, 8\% camouflaged anomalies, 100 labels, $d=16$. Each community of about 60 normal nodes has its own origin and three high-variance tangent directions; anomalies are displaced by a common $\bm\delta$. Charts are fitted on 2-hop balls. Phase~2 is linear (three polynomial channels and a logistic readout). Means over 5 seeds.
 \begin{center}\footnotesize\setlength{\tabcolsep}{3.5pt}
@@ -172,7 +211,7 @@ Oracle chart, constant $\bm C$ & .917 & .682 & Chart coords, signed (chart + cov
 \item Phase~1 section: local chart model, Theorem~\ref{thm:chart}, estimation; the one-hop descriptor becomes a baseline.
 \item New subsection ``What a sign can carry'': Theorem~\ref{thm:echo}, Corollary~\ref{cor:echo}. Replace the independence clause of Assumption~1 by an explicit statement of the two regimes.
 \item Theory section: add \ref{thm:transfer}--\ref{thm:eta} after Theorem~4; Corollary~3 and Theorem~3(d) become special cases. State \ref{thm:transfer} next to Theorem~8 (same identity, posterior reference) and \ref{thm:eta} next to Corollary~6(iii).
-\item Operator section: $\eta$ is computed in Phase~1 or selected on a grid. Remove ``learnable'' and the sentences that say training finds the reliability slope.
+\item Operator section: $\eta$ is computed in Phase~1 or selected on a grid, with the decision rule of Section~4. Remove ``learnable'' and the sentences that say training finds the reliability slope.
 \item New subsection ``Relation to the unsigned backbone'': \ref{prop:contain}--\ref{prop:grid}.
 \item Conclusion: the frozen calibrator is again a deliberate choice; the joint-training remark can go.
 \end{itemize}
