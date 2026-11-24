@@ -316,6 +316,29 @@ No split, random direction & $3.69\ (0.08)$ & $0.08\ (0.05)$ & $3.31\ (0.17)$ & 
 \emph{For $\eta$:} the auxiliary loss gives an identified, label-free strength with BWGNN as its null value, but it needs many edges or a strong target. A local strength should not be fitted ball by ball; it should be a function of a few chart statistics with globally fitted coefficients. The theory names the statistic: for neighbors of unequal quality the optimal weight on the raw evidence is $c_v/(1+\kappa_v(1-c_v^2))$ with $\kappa_v=\Delta_v^2/4$ (Proposition~\ref{prop:kappa} with the chart's own signal level), so the local manifold enters through $\Delta_v$ and no strength parameter is left at all.
 \emph{For Phase~1:} part~(ii) is the more useful half. The same target, regressed on relation types and structural covariates, estimates the local signature on all edges without labels. That is the edge-specific information the operator lacks (item G1), and edge covariates are free of feature noise, so no split is needed there.
 
+\paragraph{A local strength around the global estimate (\texttt{eta\_local\_toy.py}).}
+Direction chosen on Nov~25: estimate one global strength from the off-manifold target, then learn local values around it. After centring ($c=\hat c-\bar c$, $s=\hat s-\bar s$) the model is $s\approx\text{slope}_{uv}\,c$ in nested levels: (0) slope $0$, BWGNN; (1) one global slope $\beta_g$; (2) $\beta_g+\bm\theta^{\top}\bm\phi_{uv}$ with off-manifold statistics $\bm\phi$ of the two balls (mean evidence, its second moment, mean $\Delta^2$); (3) a correction per ball, $b_u=\sum_{\text{ball}}c\,r/(\sum_{\text{ball}}c^2+\lambda)$ with $r$ the residual of the level below, shrunk by $\lambda$. Toy: 6{,}000 nodes, 42{,}600 edges, 2-hop balls of about 100 nodes, 5 seeds; in the first two rows the anomalies of half the communities are displaced by $0.4\,\bm\delta$, so the right strength is $0.9$ in one half and $0.4$ in the other. All numbers are held out (5 folds over nodes) and are changes against level~0; ``oracle'' is the same level fitted to the true signs.
+\begin{center}\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llccc@{}}\toprule
+Setting & Level & aux.\ loss & error against true signs & oracle\\\midrule
+Two kinds of community, robust charts & 1: global & $-.0047$ & $-.0044$ & $-.0075$\\
+ & 3 around 1, strong shrinkage ($\lambda=16$) & $-.0129$ & $-.0041$ & $-.0077$\\
+ & 3 around 1, weak shrinkage ($\lambda=1$) & $-.0600$ & $+.0124$ & $-.0086$\\
+ & 2: function of ball statistics & $-.0255$ & $+.0195$ & $-.0078$\\\midrule
+All communities alike, robust charts & 1: global & $-.0126$ & $-.0180$ & $-.0196$\\
+ & 3 around 1, strong shrinkage & $-.0167$ & $-.0181$ & $-.0198$\\
+ & 3 around 1, weak shrinkage & $-.0388$ & $-.0115$ & $-.0212$\\
+ & 2: function of ball statistics & $-.0266$ & $-.0038$ & $-.0207$\\\bottomrule
+\end{tabular}\end{center}
+\noindent Reading.
+(1) \emph{The global estimate works.} It reaches 59\% and 92\% of what a global strength fitted to the true signs reaches. Refitting the charts with suspected anomalies down-weighted matters (42\% and 83\% without it).
+(2) \emph{There is little for a local strength to gain here, even with the true signs.} The oracle column moves from $-.0075$ to $-.0086$ at best, inside its spread over seeds ($.003$), although the right strength differs by a factor of two between the regions. Where the scores are unreliable they are also nearly constant, and a strength multiplies nothing there.
+(3) \emph{The label-free loss cannot choose the degree of locality.} The held-out auxiliary loss keeps falling as the model becomes more local, also when all communities are alike, while the error against the true signs rises. Errors of a chart (its origin above all) are shared by the evidence of all nodes of a ball and by both feature blocks, so the target has ball-level structure that is not sign information, and local levels fit it. Ball statistics as predictors are the worst case, because they carry the same chart errors.
+(4) \emph{Strong shrinkage is safe and moves the strength in the right direction} ($0.70$ against $0.52$ in the two regions, from a global $0.46$; truth $0.88$ and $0.40$), without a measurable gain in error.
+(5) Making the strength a function of the pair's own off-manifold position, or using scores that mark anomaly--anomaly edges as heterophilic, changes none of this in the toy.
+
+\noindent\emph{Consequence for the design.} Level~1 is the estimate. A local correction is level~3 around level~1 with strong shrinkage, switched on by the validation labels, not by the auxiliary loss; the default is the global value. Whether real scores are locally miscalibrated enough for this to matter is an empirical question (item H5).
+
 %======================================================================
 \section{Toy evidence}
 3{,}000 nodes, 8\% camouflaged anomalies, 100 labels, $d=16$. Each community of about 60 normal nodes has its own origin and three high-variance tangent directions; anomalies are displaced by a common $\bm\delta$. Charts are fitted on 2-hop balls. Phase~2 is linear (three polynomial channels and a logistic readout). Means over 5 seeds.

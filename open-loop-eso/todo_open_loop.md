@@ -173,9 +173,14 @@ The product of the two off-manifold evidences of an edge, $\hat s_{uv}=4\ell_u\e
 - [x] Toy: with scores built from the endpoint evidence alone, signing separates the classes no better than with shuffled scores. There is nothing for $\eta$ to find until the scores carry edge-specific information.
 - [ ] **H1. Use the target for the local signature first** (N16(ii)): regress $\hat s_{uv}$ on relation types and structural covariates to get a label-free heterophily rate per stratum. This is G1 without labels, and it needs no feature split. Synthetic test with a planted covariate, then real data.
 - [ ] **H2. Lower the variance of the target**: more blocks with rotation, evidence averaged over repeated splits, robust loss; report the standard error of $\eta$ next to it.
-- [ ] **H3. Local strength as a function of chart statistics**, not per ball: weights $c_v/(1+\kappa_v(1-c_v^2))$ with $\kappa_v=\tau\Delta_v^2/4$ and one coefficient $\tau$ fitted globally ($\tau=1$ is the theory, $\tau=0$ the soft signs).
+- [ ] **H3. Local strength as a function of chart statistics** (not through the auxiliary loss: in the toy, ball statistics as predictors fit chart errors): weights $c_v/(1+\kappa_v(1-c_v^2))$ with $\kappa_v=\tau\Delta_v^2/4$ and one coefficient $\tau$ fitted globally ($\tau=1$ is the theory, $\tau=0$ the soft signs).
 - [ ] **H4. Radius**: chart radius 1 or 2 hops against ball size and dimension (reduce dimension first on small balls); the radius of the fitting ball for $\eta$ is a separate choice and should be larger.
-- [ ] Depends on C1 (charts) and on G3 (do the benchmark features have chart structure).
+- [x] **Direction chosen (author, Nov 25): one global $\eta$ from the off-manifold target, local values learned around it.** Toy (`eta_local_toy.py`, 6,000 nodes): the global estimate reaches 59% to 92% of the oracle global fit when the charts are refitted with suspected anomalies down-weighted. A local correction per ball with strong shrinkage is harmless and moves $\eta$ in the right direction (0.70 against 0.52 in two regions whose true values are 0.88 and 0.40), without a measurable gain in error; with weak shrinkage it hurts.
+- [x] Toy: even fitted to the true signs, local levels gain almost nothing over the global one. Where the scores are unreliable they are nearly constant, so a strength has nothing to multiply.
+- [x] Toy: the held-out auxiliary loss cannot choose the degree of locality. It keeps falling as the model gets more local while the error against the true signs rises, because chart errors are shared inside a ball and across both feature blocks.
+- [ ] **H5. Real data** (needs a go-ahead): global $\hat\eta$ from the off-manifold target per dataset with its spread over splits, next to the grid of A4; then the shrunk local correction, with the shrinkage chosen on the validation labels and the global value as the default. Report how often the local level is switched on.
+- [ ] **H6.** A label-free selector for locality that is not fooled by chart errors (for example charts and target fitted on disjoint node sets). Until then the validation labels decide.
+- [ ] Depends on C1 (charts, with the reweighted second pass) and on G3 (do the benchmark features have chart structure).
 
 ---
 
