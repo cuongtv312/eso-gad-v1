@@ -64,7 +64,7 @@ def pair_statistics(graph, device, diffusion_2=True, chunk=20_000):
     return off, s, d, stats
 
 
-def evaluate(score, s, d, t, valid, labels, test_nodes, rng, n):
+def evaluate(score, s, d, t, valid, labels, test_nodes, node_edges, n):
     """All labels. `score`: larger = more heterophilic. Edges are directed (u = dst receives)."""
     sc, tt = score[valid], t[valid]
     pick = torch.randperm(sc.numel(), generator=torch.Generator().manual_seed(0))[:2_000_000]
@@ -82,11 +82,8 @@ def evaluate(score, s, d, t, valid, labels, test_nodes, rng, n):
     out['node_mean_auroc'] = max(a, 1 - a)                            # how much of the statistic is a node score
     within = {}
     for cls in (1, 0):
-        nodes = test_nodes[labels[test_nodes] == cls]
-        nodes = nodes[torch.tensor(rng.permutation(len(nodes))[:150])]
         vals, vals_r = [], []
-        for u in nodes.tolist():
-            m = (d == u) & valid
+        for m in node_edges[cls]:                             # the valid edges of one sampled test node
             tu = t[m]
             if 0 < tu.sum() < tu.numel():
                 vals.append(roc_auc_score(tu.numpy(), score[m].numpy()))
@@ -98,32 +95,37 @@ def evaluate(score, s, d, t, valid, labels, test_nodes, rng, n):
     return out
 
 
-def run(name, device, split, diffusion_2=True):
-    graph = synthetic(split, m=16) if name == 'synthetic' else gadbench.load_graph(name)
+def run(name, graph, device, split, pre):
+    """pre = (off, s, d, stats, seconds): the pair statistics, which depend on the graph only."""
     labels = graph.ndata['label']
     known = torch.ones(graph.num_nodes(), dtype=torch.bool) if name == 'synthetic' else gadbench.known_label_mask(graph)
     masks = gadbench.random_split(labels, known, np.random.RandomState(split)) if name == 'synthetic' else gadbench.split_masks(graph, split)
     train = masks[0].cpu()
     n = graph.num_nodes()
-    t0 = time.time()
-    off, s, d, stats = pair_statistics(graph, device, diffusion_2)
-    stat_time = time.time() - t0
+    off, s, d, stats, stat_time = pre
     t = (labels[s] != labels[d]).float()
     valid = known[s] & known[d]
     both_labeled = train[s] & train[d]                                # orientation uses the training labels only
     test_nodes = masks[2].cpu().nonzero(as_tuple=True)[0]
     rng = np.random.RandomState(split)
+    order = torch.argsort(d)                                          # edges grouped by receiving node, for the per-node tests
+    start = torch.searchsorted(d[order], torch.arange(n + 1))
+    node_edges = {}
+    for cls in (1, 0):
+        nodes = test_nodes[labels[test_nodes] == cls]
+        nodes = nodes[torch.tensor(rng.permutation(len(nodes))[:150])]
+        node_edges[cls] = [e[valid[e]] for e in (order[start[u]:start[u + 1]] for u in nodes.tolist())]
     seed = gadbench.trial_seed(split)
     gadbench.set_seed(seed)
     q, _, _ = mg.calibrate(graph, labels.cpu(), train, mg.default_config(), seed, device, known)
-    rows = {'edge calibrator (Phase 1)': evaluate(q.cpu()[off], s, d, t, valid, labels, test_nodes, rng, n)}
+    rows = {'edge calibrator (Phase 1)': evaluate(q.cpu()[off], s, d, t, valid, labels, test_nodes, node_edges, n)}
     for key, value in stats.items():
         value = torch.nan_to_num(value.float(), nan=0.0, posinf=0.0, neginf=0.0)
         lab = both_labeled.nonzero(as_tuple=True)[0]
         sign = 1.0
         if lab.numel() > 10 and 0 < t[lab].sum() < lab.numel():
             sign = 1.0 if roc_auc_score(t[lab].numpy(), value[lab].numpy()) >= 0.5 else -1.0
-        rows[key] = evaluate(sign * value, s, d, t, valid, labels, test_nodes, rng, n)
+        rows[key] = evaluate(sign * value, s, d, t, valid, labels, test_nodes, node_edges, n)
         rows[key]['orientation'] = 'larger = heterophilic' if sign > 0 else 'smaller = heterophilic'
     return {'dataset': name, 'split': split, 'edges': int(off.numel()), 'heterophily': float(t[valid].mean()),
             'doubly_labeled_edges': int(both_labeled.sum()), 'statistics_time_s': stat_time, 'rows': rows}
@@ -153,11 +155,23 @@ def main():
     p.add_argument('--device', type=str, default=None)
     p.add_argument('--no_diffusion_2', action='store_true')
     p.add_argument('--out', type=str, default=None)
+    p.add_argument('--time_budget', type=float, default=None, help='Seconds; no new split is started after this')
     args = p.parse_args()
     device = torch.device(args.device or ('cuda' if torch.cuda.is_available() else 'cpu'))
     everything = []
+    begin = time.time()
     for name in args.datasets.split(','):
-        records = [run(name, device, split, not args.no_diffusion_2) for split in mg.parse_trials(args.splits)]
+        records, pre = [], None
+        for split in mg.parse_trials(args.splits):
+            if records and args.time_budget and time.time() - begin > args.time_budget:
+                break
+            graph = synthetic(split, m=16) if name == 'synthetic' else (pre[5] if pre else gadbench.load_graph(name))
+            if pre is None or name == 'synthetic':
+                t0 = time.time()
+                pre = pair_statistics(graph, device, not args.no_diffusion_2)
+                pre = pre + (time.time() - t0, graph)
+            records.append(run(name, graph, device, split, pre[:5]))
+            print('{} split {} done at {:.0f} s'.format(name, split, time.time() - begin), flush=True)
         report(records)
         everything += records
     if args.out:
