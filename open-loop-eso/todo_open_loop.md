@@ -224,6 +224,23 @@ K runs of Phase 2, each with its own $\eta\sim U(0,1)$ and its own draw of the s
 
 ---
 
+## J. BWGNN plus five signed branches in one network, trained end to end (author's idea, Nov 26)
+
+One model, one run: branch 0 is $\eta=0$ (BWGNN); five more branches use $W=1-2\eta_b\hat q$ with $\eta_b$ started at random values and trainable; the predictor output is the average of the branch outputs. Code: `wsdm-2026/BWGNN_codebase/multi_eta_bank.py`.
+
+- [x] Implemented (shared head, one head per branch, or all channels into one head) and checked on the synthetic graph of block I.
+- [x] **It works in one run where the scores are informative**: 62 to 66 AUPRC against 43.6 for $\eta=0$ with the calibrated scores of the toy (five separate runs with selection: 70.0), 85 to 90 with 20%-flipped oracle scores (91.2), at 2.5 times the time of one BWGNN run.
+- [x] **The strengths do not move.** By the selected epoch (10 to 25) each has changed by 0.011 to 0.017, as the probe predicts. Fixed strengths give the same result, and fixed evenly spaced ones are the best row. The gain comes from having several operators at once, not from learning $\eta$: describe the model as a bank of operators, not as learned strengths.
+- [x] The gain is not capacity: six heads all at $\eta=0$ give 43.6.
+- [x] Average the branch outputs; do not concatenate the channels (−8.8 on permuted scores, and the head spreads its weight evenly over the branches).
+- [x] **Fallback inside one run**: averaging only the better half of the branches by their own validation AUPRC gives 66 and 87 to 88 on the informative rows and −0.2 to +0.8 on permuted scores, where it keeps the $\eta=0$ branch in 80% to 100% of the splits (0% on the informative rows).
+- [x] Why a few branches suffice: $W(\eta)=(1-\eta)W(0)+\eta W(1)$, so before normalization polynomials of degree $P$ in the operator are spanned by $P+1$ strengths.
+- [ ] **J1. Real data (S2 of `experiment_open_loop.md`)**. Needs a go-ahead; about 50 minutes. Expected to be neutral on the calibrated rows for the same reason as I1.
+- [ ] **J2.** Keep the standalone quality of the $\eta=0$ branch: inside the joint model it is weaker than BWGNN alone (35 against 44), because the shared encoder serves the signed branches. Options: stop the gradient of the signed branches into the encoder, or add a small loss on branch 0.
+- [ ] **J3.** State containment precisely: with a shared head and every strength at 0 the model is the $\eta=0$ model of this code (checked: identical result). With one head per branch it is not BWGNN unless the better-half rule selects branch 0.
+
+---
+
 ## E. Risks to watch
 - Chart fitting on sparse or very high-degree graphs (ball size, memory on T-Finance).
 - 20 labeled anomalies for a `d`-dimensional `delta`: reduce dimension first; report sensitivity to the label draw.
