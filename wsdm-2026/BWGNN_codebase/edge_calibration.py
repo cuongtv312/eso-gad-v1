@@ -310,7 +310,7 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
                                    max_edges_for_common_neighbors=5_000_000,
                                    lambda_p=0.0, oracle_lu=False, device=None,
                                    edge_target=None, pos_weight=True, train_on_self_loops=True,
-                                   exact_overlap=False, return_extras=False):
+                                   exact_overlap=False, return_extras=False, descriptor=None):
     """Runs Algorithm 1 steps 1-3 and returns a frozen, per-edge calibrated
     heterophily probability tensor q (shape [num_edges], no grad), plus a
     diagnostics dict for reporting edge-calibration quality (Sec 5, G1/G2).
@@ -354,6 +354,10 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
     (on `device`) instead of leaving them at zero.
     return_extras=True also returns a dict with the fold assignment, the
     out-of-fold node posterior (for 'soft') and the edge masks.
+    descriptor: an [num_edges, D] tensor that replaces the edge descriptor
+    z_uv (for calibrators on other inputs, e.g. pair statistics only). It must
+    be label-free and symmetric in the two endpoints. Folds, targets, loss and
+    scoring rule are unchanged.
     """
     if edge_target is not None and edge_target not in EDGE_TARGETS:
         raise ValueError('unknown edge_target {!r}'.format(edge_target))
@@ -364,9 +368,14 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
     labels_cpu = labels.detach().cpu()
     train_mask_cpu = train_mask.detach().cpu()
 
-    struct = compute_structural_stats(graph_cpu, max_edges_for_common_neighbors,
-                                      exact_overlap_device=device if exact_overlap else None)
-    z = build_edge_descriptors(graph_cpu, feat_cpu, struct)
+    if descriptor is None:
+        struct = compute_structural_stats(graph_cpu, max_edges_for_common_neighbors,
+                                          exact_overlap_device=device if exact_overlap else None)
+        z = build_edge_descriptors(graph_cpu, feat_cpu, struct)
+        model_feat_dim, model_struct_dim = feat.shape[1], struct.shape[1]
+    else:
+        z = descriptor.detach().float().cpu()
+        model_feat_dim, model_struct_dim = 0, z.shape[1] - 1     # the predictor's input width is 2 * feat + 1 + struct
     src, dst = graph_cpu.edges()
     self_loop_mask = src == dst
 
@@ -429,14 +438,14 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
             if pooled.sum().item() < 4 or hard.all().item() or (~hard).all().item():
                 continue
             models[j] = _train_fold_predictor(
-                z_dev, t_pool, pooled, feat.shape[1], struct.shape[1], hidden_dim, epochs, lr, weight_decay,
+                z_dev, t_pool, pooled, model_feat_dim, model_struct_dim, hidden_dim, epochs, lr, weight_decay,
                 use_pos_weight=pos_weight)
             continue
 
         if eligible_ll.sum().item() < 4 or t_dev[eligible_ll].sum().item() == 0 or (~t_dev[eligible_ll].bool()).sum().item() == 0:
             continue
         models[j] = _train_fold_predictor(
-            z_dev, t_dev, eligible_ll, feat.shape[1], struct.shape[1], hidden_dim, epochs, lr, weight_decay,
+            z_dev, t_dev, eligible_ll, model_feat_dim, model_struct_dim, hidden_dim, epochs, lr, weight_decay,
             z_lu=z_dev, t_lu=t_lu_dev, eligible_lu=eligible_lu,
             lambda_p=0.0 if edge_target == 'e2' else lambda_p, use_pos_weight=pos_weight)
 
