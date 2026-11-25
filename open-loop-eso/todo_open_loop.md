@@ -241,6 +241,20 @@ One model, one run: branch 0 is $\eta=0$ (BWGNN); five more branches use $W=1-2\
 
 ---
 
+## K. A learnable bank calibrated against the noise of the scores (author's question, Nov 26)
+
+Can the bank of block J be made learnable with an auxiliary loss, so that it discounts noisy $\hat q$? Code: `wsdm-2026/BWGNN_codebase/calibrated_bank.py`; synthetic check on the splits of blocks I and J.
+
+- [x] **Mixing weights learned from held-out node labels do not work.** One weight per branch, fitted on the 100 validation labels at the selected epoch. They stay near uniform, are the same for informative and permuted scores, and never beat the plain average or the better half. With less pull to uniform they turn erratic and cost 4 to 8 points on permuted scores. A hundred labels cannot identify six mixing weights of branches whose predictions are this similar.
+- [x] **An auxiliary loss on every branch alone is mixed**: +4.8 with 20%-flipped oracle scores, −6.9 with the calibrated scores of the toy. It repairs the $\eta=0$ branch inside the bank only in the oracle case (34 to 47; 39 to 41 otherwise).
+- [x] **Branches with hard signs above score quantiles** give the best one-run result on informative scores (70.0, equal to five separate runs) and the worst on permuted ones (−4.4). The mixture of such branches is a monotone step function of the score, so its weights are a calibration curve.
+- [x] **What does calibrate: mixing weights computed from an edge-level calibration curve.** With the true curve (an upper bound) the weight on the unsigned branch is 0.98 for permuted scores and 0.54 / 0.79 for the calibrated and oracle scores. Detection: 64.8 / 91.1 / 41.1. It is safe by construction, but on informative scores it signs less than the plain average does (64.8 against 70.0), the same gap between calibration and detection that the edge-level $\eta$ showed on `dtu`.
+- [ ] **K1. Edge-level calibration curve without true labels**: binned mean of the edge targets by score quantile on supervised edges, monotone part only. Needs edge targets that are not the modal ones: the ver02 teacher (branch `dtu`) or the off-manifold target (N16, block H).
+- [ ] **K2.** Decide the rule for the output: better half by validation (blocks I, J) is the only rule so far that both keeps the gain and falls back; the calibrated mixture is safer but leaves gain unused.
+- Conclusion for now: do not train the bank's strengths or mixing weights with node labels. If the bank is to react to noise in $\hat q$, the signal has to be edge-level.
+
+---
+
 ## E. Risks to watch
 - Chart fitting on sparse or very high-degree graphs (ball size, memory on T-Finance).
 - 20 labeled anomalies for a `d`-dimensional `delta`: reduce dimension first; report sensitivity to the label draw.
