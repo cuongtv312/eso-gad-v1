@@ -274,6 +274,23 @@ With the true signs the signed Laplacian is the unsigned one in another gauge (T
 
 ---
 
+## M. An edge predictor with errors that are not node-driven; curvature and diffusion as candidates (author's question, Nov 26)
+
+Why the current calibrator's errors are node-driven: it scores a pair from the features of its two endpoints, and on the graphs above 5M edges (Amazon, YelpChi, T-Finance) the overlap statistics in its descriptor are zeroed by the size guard, so nothing in its input is specific to the pair. What the network cannot get from the nodes is the type of the edge given the two node beliefs; that can only come from pair-level observations: the joint neighbourhood of the two nodes, relation types, or metadata.
+
+Proposal (two channels):
+- **Node channel**: a node belief from the features. It goes to the network as a feature, or nowhere. It is not allowed to build signs.
+- **Edge channel**: label-free pair statistics with additive node effects removed ($r_{uv}=\text{stat}_{uv}-\mu-a_u-a_v$), mapped to a heterophily score with the labeled edges; the target is what the node beliefs leave unexplained. This is the covariate-dependent compatibility $C_{uv}(z^s_{uv})$ of the note (C2), with the residualisation as the new part.
+- **Acceptance test for any edge score** (code: `wsdm-2026/BWGNN_codebase/edge_structure_probe.py`, analysis with all labels): the node mean of the score must not separate the classes; inside the edges of one node the score must rank heterophilic edges above homophilic ones for anomalies and for normal nodes; and this must still hold for the pair-specific part.
+
+- [x] Probe implemented: common neighbours, Jaccard, Salton, Forman curvature, the Jost–Liu bound of the Ollivier–Ricci curvature, diffusion distance at $t=1,2$, with the calibrator as reference.
+- [x] Code check on the synthetic graph (its structure is artificial, so this says how to read the test, not which statistic wins on data). **Raw curvature and raw diffusion distance are node scores in disguise**: their pooled edge AUROC is 0.90 to 0.98, their node mean separates the classes perfectly (they are dominated by the two degrees), and inside an anomaly's edges their ranking is inverted (0.01 to 0.05). After the node effects are removed, diffusion distance keeps pair-specific information (inside an anomaly 0.79 to 0.85, inside a normal node 0.68 to 0.75), the two curvatures do not (below 0.5), and Jaccard / Salton are clean but weak (0.57 / 0.51).
+- [ ] **M1. Amazon** (needs a go-ahead; about 10 minutes, no training): the table of the probe for every statistic and for the calibrator. This is A2 and G1 in one measurement.
+- [ ] **M2.** If a pair-specific statistic passes on Amazon: use it as the sign source in `radius_extension.py` (spreading curve and trained model) against the reference of +9.5 AUPRC for 60% accuracy with independent errors.
+- [ ] **M3.** Per-relation versions on Amazon and YelpChi (the multi-relation graphs are in `~/.dgl`), and run the calibrator with `--exact_overlap` so that its own structural block is not empty.
+
+---
+
 ## E. Risks to watch
 - Chart fitting on sparse or very high-degree graphs (ball size, memory on T-Finance).
 - 20 labeled anomalies for a `d`-dimensional `delta`: reduce dimension first; report sensitivity to the label draw.

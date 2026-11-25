@@ -97,6 +97,8 @@ Expectation from the fixed-$\eta$ grid: with the current calibrated scores the r
 
 | S3 | `radius_extension.py --datasets yelp,reddit,questions` (Amazon done on Nov 26) | Whether a longer radius helps the unsigned operator on real graphs (spreading, Beta order 4 and 8, $x_{16}$ as a feature), and whether the calibrated signs add to it. Part A needs no training | about 15 minutes, 0.25 GPU-hours |
 
+| S4 | `edge_structure_probe.py --datasets amazon --splits 0-2` | For label-free pair statistics (overlap, curvature, diffusion distance) and for the calibrator: pooled edge AUROC, node mean as a class score, ranking inside one node's edges by class, and the same for the pair-specific part | about 10 minutes, no training |
+
 ### After the gates
 
 | ID | Experiment | Cost |
