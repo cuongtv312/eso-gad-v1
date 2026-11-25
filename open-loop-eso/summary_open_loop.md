@@ -1,6 +1,6 @@
 # Open-loop ESO-GAD: summary of the branch and feasibility for ICML
 
-Nov 25, 2026 · branch `open-loop-eso` · companions in this folder: `todo_open_loop.md` (plan), `theory_open_loop.md` (results N1–N16 and their status), `experiment_open_loop.md` (what was run, what is planned), `open_loop_theory.tex` (theory source with proofs)
+Nov 25, 2026, updated Nov 26 · branch `open-loop-eso` · companions in this folder: `todo_open_loop.md` (plan), `theory_open_loop.md` (results N1–N16 and their status), `experiment_open_loop.md` (what was run, what is planned), `open_loop_theory.tex` (theory source with proofs)
 
 ## What this branch is
 
@@ -24,14 +24,38 @@ ESO-GAD redesigned so that nothing flows back from the node classifier into the 
 | An operator learned by variable projection is identified | Toy: three starts within 0.03 (0.6 for the paper's training); fails the shuffled-score control without a guard | synthetic |
 | A global $\eta$ from the off-manifold target works; local refinement adds nothing measurable | Toy: 59% to 92% of the oracle global fit; local levels within noise even when fitted to the true signs | synthetic |
 
+## Findings of Nov 26
+
+The session of Nov 26 asked how $\eta$ and the operator should be set, and ended at the edge predictor. In order:
+
+**Real data (Amazon).**
+
+| Finding | Evidence |
+| --- | --- |
+| The signed operator is not the weak part. Signs with independent errors give large gains at $\eta=1$ and Beta order 2 | 10 splits, test AUPRC: 81.67 at $\eta=0$; 91.12 (+9.5) with signs right on 60% of the edges; 95.68 (+14.0) with 70% |
+| A longer radius adds little on Amazon, and nothing to the unsigned operator | Order 4 and 8: at most +1 for signed, −0.7 for unsigned. One hop already pools about 740 edges |
+| The calibrator's scores are a node score | The mean score on a node's edges alone: test AUPRC 0.802 (trained model 0.817). After additive node effects are removed the pooled edge AUROC is 0.493 |
+| Inside an anomaly's edges the calibrator's ranking is inverted | Edge AUROC inside one anomaly's edges 0.142 to 0.180 (0.79 to 0.81 for normal nodes); signs right on 22.5% of the heterophilic edges |
+| Errors that come from the nodes are not amplified, whatever the radius | Signs from node beliefs wrong 30% of the time: −1.2 to +1.5 AUPRC; label spreading plateaus |
+| No label-free pair statistic supplies the missing signal | Overlap, Forman and Ollivier-bound curvature, diffusion distance: best pair-specific pooled AUROC 0.559; only Jaccard ranks correctly inside both classes (0.589 / 0.534) |
+| Jaccard, Salton and the Ollivier bound as calibrator features change nothing | 3 splits: added to the descriptor, or alone, with either target; $\eta=1$ minus $\eta=0$ between −0.22 and +0.64 |
+| Label spreading with the calibrated scores (AUROC 0.887 at radius 16) is a diagnostic, not a ceiling | The trained model reaches 0.92, the node mean of the scores 0.933, spreading with true signs 1.000 |
+
+**Edge-level $\eta$ (run on the branch `dtu`, where its code and write-up are).** The least-squares slope of the edge target on the score has no start value and recovers the true slope to within 0.07, but it is not 0 for permuted scores (0.49 and 0.83); a fit with an intercept is. The calibrated strength is far below the strength detection uses when the scores are informative (20%-flipped oracle scores on Amazon: 83.7 AUPRC at the estimate against 98.5 at $\eta=0.75$), because one global slope ignores that a flagged edge is far more likely heterophilic at a node with many flagged edges. Averaging Phase 1 over three seeds removes most of the estimate's instability.
+
+**Designs checked on a synthetic graph only** (blocks I, J, K of the to-do list). K runs with random $\eta$, and one network with a BWGNN branch and five signed branches, both work when the scores are informative; the safe output is the average of the better half by validation. The branch strengths do not move during training, so the gain is from having several operators, not from learning $\eta$. Mixing weights learned from 100 held-out labels do not calibrate. On that synthetic graph a longer radius helped the unsigned operator as much as signing did, which makes order-2 BWGNN the wrong reference there; this did not transfer to Amazon.
+
+**What it adds up to.** How $\eta$ is set, how many operators are used and how long the radius is are second-order. The operator already converts a weak edge predictor into a large gain, provided its errors are independent across the edges of a node. The paper's calibrator does not have that property, and neither overlap, curvature nor diffusion distance supplies it on Amazon. The requirement on a new Phase 1 is now measurable: a node mean that does not separate the classes, a correct ranking inside the edges of one node for both classes, and both again after node effects are removed (`edge_structure_probe.py`).
+
 ## What is not established
 
-Nothing in the new design has been run on a real graph. Four measurements decide whether it can work, and none of them is done:
+Nothing in the chart-based design has been run on a real graph. These measurements decide whether it can work; the first four are not done, the fifth is done for Amazon only and is negative so far:
 
 1. **Do the benchmark features have chart structure?** (G3) Amazon and YelpChi have 25 and 32 handcrafted features.
 2. **Does a local signature differ from the global one?** (G1) By estimate the global signature is definite on five of seven graphs, so the signed operator needs local or per-relation structure.
 3. **Is the paper's reported gain a sign effect?** (A1 carrier control, F1 lazy-BWGNN control)
 4. **Does the WSDM table reproduce?** The rebuilt code follows the paper's rule and shows no gain. The WSDM runs used different code (`GADBench-master`, legacy target, graphs as stored). In the rebuilt code plain $\eta=0$ on the symmetrized Weibo graph gives 89.6 AUPRC, above the 86.2 that the WSDM table reports for ESO-GAD.
+5. **Is there an edge predictor whose errors are not node-driven?** On Amazon: not from the endpoint features (the calibrator), not from overlap, curvature or diffusion distance. Untested: relation types (three per graph on Amazon and YelpChi), the chart-based evidence with a covariate-dependent prior, and the other graphs.
 
 ## Feasibility for ICML: three routes compared
 
@@ -69,9 +93,10 @@ Gates 0 and 1 are independent and can run in the first week. A decision on route
 ## Recommendation
 
 1. Run gates 0 and 1 now. They are cheap and decide the most.
-2. Do not invest further in $\eta$ mechanisms (learned operator, auxiliary loss, local $\eta$) before gate 3. Three synthetic studies agree that the strength is not where the gain is.
+2. Do not invest further in $\eta$ mechanisms (learned operator, auxiliary loss, local $\eta$, random or multiple strengths, longer radius) before gate 3. The synthetic studies and the Amazon runs of Nov 26 agree that the strength is not where the gain is.
 3. Lead the story with off-manifold inputs to the spectral bank; treat the signed operator as conditional on gates 1 and 3.
-4. Keep the analysis paper (A′) as the planned fallback, not as a surprise in January.
+4. Keep the analysis paper (A′) as the planned fallback, not as a surprise in January. The Amazon results of Nov 26 strengthen it: they separate what the operator can do (+10 to +14 AUPRC from a 60% to 70% accurate edge predictor with independent errors) from what the calibrator delivers (a node score).
+5. Make the acceptance test of `edge_structure_probe.py` the first check of every candidate edge predictor, before any training. Next candidates, in order of cost: relation types on Amazon and YelpChi, then the chart-based evidence.
 
 ## Limits of this assessment
 

@@ -56,6 +56,9 @@ Results N5–N8 are in the one-step linear setting of the paper's Theorem 4 and 
 2. **$\eta$ is set before Phase 2.** Candidates: node-level deflection estimate, least-squares slope on labeled edges, validation grid, or the off-manifold auxiliary loss (N16). BWGNN is the default.
 3. **The self-loop weight must be a parameter of the reference.** $\eta$ shrinks every weight except the self-loop, so part of any gain from $\eta$ can be a laziness effect.
 4. **A local $\eta$ is not where the gain is.** Where scores are unreliable they are nearly constant, so a strength multiplies nothing there.
+5. **What the operator needs from Phase 1 is independence of the sign errors across the edges of a node** (candidate N17, measured on Amazon on Nov 26). With it, 60% sign accuracy is worth about +10 AUPRC at Beta order 2; without it (errors from node beliefs) nothing is gained at any radius. Pooled edge AUROC does not measure it: the calibrator has 0.79 pooled and 0.49 once node effects are removed.
+6. **The paper's edge target inverts the ranking inside an anomaly's edges** (Proposition 2, measured: edge AUROC 0.14 to 0.18 inside one anomaly's edges on Amazon). By N7 the best strength for those nodes is 0.
+7. **Calibration and detection ask for different strengths when the scores carry node-level information.** A pooled reliability curve gives a flagged edge a low probability of being heterophilic, while at a node with many flagged edges it is high. A calibrated global $\eta$ (edge-level slope, branch `dtu`) therefore under-signs; a node-conditional calibration is the open alternative.
 
 ## Open theory
 

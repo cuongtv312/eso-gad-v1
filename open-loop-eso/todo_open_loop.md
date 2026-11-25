@@ -29,6 +29,13 @@ Closed on Nov 25:
 - [x] A4 for the validation rule: the fixed-$\eta$ grid on six datasets gives no gain over $\eta=0$ (Δ AUPRC −0.82 to +0.62; 19 wins, 17 ties, 24 losses). Write-up in `theory-phase1/learn_eta_vs_fixed_eta.md` §9; code `run_eta_grid.py`.
 - [x] Note checked; N6 and N7 corrected; N13–N16 added.
 
+Closed on Nov 26 (details in blocks I to M and in `summary_open_loop.md`, "Findings of Nov 26"):
+- [x] Random $\eta$ over K runs, a bank of signed branches in one network, and mixing weights with an auxiliary loss: designed and checked on a synthetic graph. They are ways of using scores, not sources of information.
+- [x] Amazon: independent sign errors are worth +9.5 (60% right) to +14.0 (70% right) AUPRC at Beta order 2; a longer radius adds at most +1 and nothing to the unsigned operator.
+- [x] Amazon: the calibrator's scores are a node score, inverted inside an anomaly's edges, with nothing left once node effects are removed.
+- [x] Amazon: overlap, curvature and diffusion distance do not supply a pair-specific signal, as raw statistics or as calibrator features.
+- [ ] Open from Nov 26, in this order: relation types as the edge-level signal (M3); the same measurements on YelpChi and the sparse graphs (L1, S4); node-conditional calibration (K1) once an informative edge score exists.
+
 ---
 
 ## Check of Nov 25, 2026
