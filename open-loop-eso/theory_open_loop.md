@@ -68,6 +68,7 @@ Results N5–N8 are in the one-step linear setting of the paper's Theorem 4 and 
 | Effect of chart errors on N16: errors are shared inside a ball and across blocks | The toy shows local fits chase them | medium |
 | Identifiability of the variable-projection operator loss; is its minimizer the optimum of N7? | In the toy the oracle row stops at 0.58, not 1 | low until gate 3 |
 | Stratified version of N11 and an empirical-Bernstein radius | Power at 100 labels | low |
+| N17 (candidate): radius extension as synchronization. With independent sign errors of rate $\epsilon$ the expected signed operator is $(1-2\epsilon)$ times the true one, the label mode is its slowest mode, and it is recovered when $(1-2\epsilon)\sqrt d$ exceeds a constant; node-driven errors are not reduced | Says how a weak edge predictor should enter the operator, and why the current one gives nothing. Toy: threshold near 1.5, no amplification for node-driven errors | high |
 | Heteroscedastic Theorem 4: optimal weight with node-specific signal level | Gives N8 its $\kappa_v$ from the chart; stated in the note, not written as a result | low |
 
 ## Limits

@@ -255,6 +255,22 @@ Can the bank of block J be made learnable with an auxiliary loss, so that it dis
 
 ---
 
+## L. Integrating a better-than-random edge predictor: extend the radius (author's question, Nov 26)
+
+With the true signs the signed Laplacian is the unsigned one in another gauge (Theorem 1) and the label vector is its zero-frequency mode. So the low-pass kernel $(I-L/2)^P$ of the signed operator moves towards the labels as $P$ grows, where the unsigned one smooths them away. A longer radius pools sign evidence over many paths. Code: `wsdm-2026/BWGNN_codebase/radius_extension.py`.
+
+- [x] **Independent sign errors are amplified.** Labels spread from the 100 labeled nodes, no training: signs right on 80% of the edges give node AUROC 0.81 at radius 1 and 0.998 at radius 32; 70% gives 0.91 at degree 16 and 1.00 at degree 63.
+- [x] **There is a threshold**, about $(1-2\epsilon)\sqrt{d}\gtrsim1.5$ for an error rate $\epsilon$ and mean degree $d$: 60% right works at degree 63 and not at 16; 55% works at neither. By that rule a predictor that is right 54% to 56% of the time would be enough on Amazon (degree about 740) and YelpChi (about 170); Reddit and Questions (degree 15 and 3) would need 70% to 90%.
+- [x] **Node-driven errors are not amplified.** Signs built from node beliefs that are wrong 20% to 30% of the time plateau at AUROC 0.69 to 0.81 and their AUPRC collapses. This is the echo case (N4), and it is the kind of error the current calibrator makes.
+- [x] **The unsigned operator gains as much from a longer radius.** In the toy, unsigned spreading reaches AUROC 0.986 and 1.000 at radius 16, Beta order 8 adds +13.7 and +33.9 AUPRC to the trained $\eta=0$ model, and the spread labels as one input feature add +47 and +53. The toy's anomalies have excess anomaly–anomaly links (definite signature), so its unsigned graph carries the classes at low frequency. **Every earlier toy gain on this graph was measured against BWGNN at order 2, which is the wrong reference.**
+- [x] Signing adds to the long-radius unsigned operator only when the signs are clearly informative: 0.998 against 0.986 with 80% right; below it with 70%.
+- [ ] **L1. Real data (S3 of `experiment_open_loop.md`)**: does a longer radius help the unsigned operator on the benchmark graphs, and do the calibrated signs add to it? Part A needs no training. This belongs with gate 0: it changes the reference for every other comparison.
+- [ ] **L2. Error structure of the real calibrator**: how much of its sign error is node-driven. Measure the within-node correlation of the errors, or compare its spreading curve with those of independent and node-driven noise of the same accuracy.
+- [ ] **L3. Theory (N17)**: for independent sign errors the expected signed operator is $(1-2\epsilon)$ times the true one, so the label mode decays as $(1-\epsilon)^k$ and every other mode faster; state the threshold against the fluctuation, of order $1/\sqrt d$. Check the synchronization literature before claiming it.
+- [ ] **L4. Design consequence**: three ways to extend the radius in BWGNN: a higher Beta order on the signed branch; the spread labels $x_k$ as an input feature (training-free; a labeled node's own label enters its feature, which needs a leave-out version); a two-hop sign vote to denoise the scores first.
+
+---
+
 ## E. Risks to watch
 - Chart fitting on sparse or very high-degree graphs (ball size, memory on T-Finance).
 - 20 labeled anomalies for a `d`-dimensional `delta`: reduce dimension first; report sensitivity to the label draw.
