@@ -8,7 +8,7 @@ Nov 25, 2026 · branch `open-loop-eso` · plan and item IDs: `todo_open_loop.md`
 - Protocol for every real-data number: GADBench semi-supervised (100 training labels with 20 anomalies, 100 validation labels, the 10 shipped splits, at most 200 epochs, early stopping on validation AUPRC; AUROC, AUPRC, Rec@K; mean and population standard deviation over splits; paired Wilcoxon against the reference on the same splits).
 - The reference is always run in the same code and on the same graph version as the method. Published BWGNN numbers are not the reference: the rebuilt code symmetrizes Weibo, Tolokers and Questions, which alone moves Weibo from 80.6 (GADBench) to 89.6.
 - T-Finance has been left out of every run so far (author, Nov 24).
-- Local RTX 3090. Budget 100 GPU-hours; under 3.5 used, all of it by runs listed below or on the branch `dtu`.
+- Local RTX 3090. Budget 100 GPU-hours; about 4.5 used over all branches (2.1 by the runs listed below, the rest on `dtu`).
 
 ## Done: real data
 
@@ -17,6 +17,8 @@ Nov 25, 2026 · branch `open-loop-eso` · plan and item IDs: `todo_open_loop.md`
 | $\eta$-learning probe | Nov 25 | Amazon, YelpChi, splits 0–4, three starts, eight conditions and a follow-up | The learned $\eta$ ends at its start (0.21 / 0.52 / 0.81 and 0.22 / 0.55 / 0.81). Step capped at 0.0025 per epoch; model selected at epoch 8 to 17; gradient on $\eta$ falls with the training loss; weights adapt to the current $\eta$. Oracle scores, lr 0.1, 1000 labels and a low-pass-only head do not change it | `theory-phase1/learn_eta_vs_fixed_eta.md` §8; `output/phase1/eta_probe/`; 1.5 GPU-hours |
 | Probe runs read as a grid | Nov 25 | same runs, no new training | With 20%-flipped oracle scores a validation-selected $\eta$ reaches 0.968 (Amazon) and 0.974 (YelpChi) against 0.824 and 0.227 at $\eta=0$. With the calibrated scores +0.006 and +0.005, and the validation gain does not predict the test gain | note, Section 4 |
 | Fixed-$\eta$ grid, selected on validation | Nov 25 | Reddit, Weibo, Amazon, YelpChi, Tolokers, Questions, 10 splits, $\eta\in\{0,.25,.5,.75,1\}$ and the learned reference | No dataset gains significantly over $\eta=0$. Δ AUPRC: Reddit +0.01, Weibo −0.74, Amazon +0.62, YelpChi −0.52, Tolokers −0.82, Questions −0.20; pooled 19 wins, 17 ties, 24 losses. Signing hurts on Weibo at large $\eta$ (89.6 at 0, 77.9 at 0.75) | `theory-phase1/learn_eta_vs_fixed_eta.md` §9; `output/phase1/eta_grid/summary.md`; 0.13 GPU-hours. Code: `run_eta_grid.py` and the grid mode that is now the default of `main_gadbench.py` |
+| Radius of the operator (`radius_extension.py`) | Nov 26 | Amazon, 10 shipped splits | Trained model, test AUPRC: $\eta=0$ 81.67 at Beta order 2, 80.89 at order 4, 81.02 at order 8, so a longer radius does not help the unsigned operator here (the toy's surprise does not transfer). Signs with independent errors at $\eta=1$: right on 70% of the edges 95.68 (+14.0), on 60% 91.12 (+9.5); higher order adds at most +1. Signs from node beliefs wrong 30% of the time: −1.2 to +1.5. Calibrated scores: +0.50 / −0.57 / +0.36; permuted: +0.2 / −0.1 / −0.1. Spreading the labels without training: unsigned AUROC 0.68 to 0.79; independent errors amplified up to radius 16 (80% right: 0.88 to 0.997; 60%: 0.66 to 0.85; 55%: 0.58 to 0.71) and worse beyond; calibrated 0.60 to 0.89 (AUPRC 0.70) | `output/phase1/radius/`; 11.2 minutes, 0.19 GPU-hours |
+| What the calibrated scores contain (analysis, all labels) | Nov 26 | Amazon, 10 splits, Phase 1 only | The mean score on a node's edges, used alone as an anomaly score: test AUROC 0.933, AUPRC 0.802 (the trained model: 0.817). Edge AUROC of the scores 0.764; of the two node means alone 0.834; of the scores after the node means are removed 0.650. Signs at threshold 0.5 are right on 22.5% of the heterophilic and 99.7% of the homophilic edges. **Inside the edges of one node the ranking is inverted for anomalies: AUROC 0.142** (0.793 for normal nodes) | 84 s |
 
 Reading for this branch: with the current Phase 1 there is nothing for any $\eta$ rule to find. This is item A4 closed for the validation rule (outcome B), and it is the measured ceiling of the routes that keep the current calibrator.
 
@@ -93,7 +95,7 @@ Expectation from the fixed-$\eta$ grid: with the current calibrated scores the r
 
 | S2 | `multi_eta_bank.py --datasets amazon,yelp` (10 splits; calibrated, 20%-flipped oracle and permuted scores; the all-zero controls) | Whether one end-to-end model with a BWGNN branch and five signed branches beats $\eta=0$ and its own all-zero control; whether the better-half branch average falls back to BWGNN | about 50 minutes, 0.85 GPU-hours |
 
-| S3 | `radius_extension.py --datasets amazon,yelp,reddit,questions` (5 splits) | Whether a longer radius helps the unsigned operator on real graphs (spreading, Beta order 4 and 8, $x_{16}$ as a feature), and whether the calibrated signs add to it. Part A needs no training | about 15 minutes, 0.25 GPU-hours |
+| S3 | `radius_extension.py --datasets yelp,reddit,questions` (Amazon done on Nov 26) | Whether a longer radius helps the unsigned operator on real graphs (spreading, Beta order 4 and 8, $x_{16}$ as a feature), and whether the calibrated signs add to it. Part A needs no training | about 15 minutes, 0.25 GPU-hours |
 
 ### After the gates
 

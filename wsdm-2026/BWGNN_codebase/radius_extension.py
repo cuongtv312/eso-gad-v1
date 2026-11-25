@@ -84,22 +84,23 @@ def operators(graph, labels, known, train_mask, seed, device, eps_list):
     ybar = (2.0 * labels.float() - 1.0).to(device)
     pair = mg.undirected_pair_index(graph).to(device)
     num = int(pair.max()) + 1
-    true_sign = ybar[src.to(device)] * ybar[dst.to(device)]
+    valid = (known[src] & known[dst]).to(device) & ~loop          # Amazon: nodes without a label have no true sign
+    true_sign = torch.where(valid, ybar[src.to(device)] * ybar[dst.to(device)], torch.ones(src.shape[0], device=device))
     ops = {'unsigned': torch.ones_like(true_sign), 'true signs': torch.where(loop, torch.ones_like(true_sign), true_sign)}
     gen = torch.Generator().manual_seed(seed)
     for eps in eps_list:
-        flip = (torch.rand(num, generator=gen) < eps).to(device)[pair]
+        flip = (torch.rand(num, generator=gen) < eps).to(device)[pair] & valid
         ops['flips {:g}'.format(eps)] = torch.where(loop, torch.ones_like(true_sign), torch.where(flip, -true_sign, true_sign))
         wrong = (torch.rand(labels.shape[0], generator=gen) < eps).to(device)
         belief = torch.where(wrong, -ybar, ybar)
-        ops['node noise {:g}'.format(eps)] = torch.where(loop, torch.ones_like(true_sign), belief[src.to(device)] * belief[dst.to(device)])
+        ops['node noise {:g}'.format(eps)] = torch.where(valid, belief[src.to(device)] * belief[dst.to(device)], torch.ones_like(true_sign))
     gadbench.set_seed(seed)
     q, _, _ = mg.calibrate(graph, labels.cpu(), train_mask.cpu(), mg.default_config(), seed, device, known)
     per_pair = torch.zeros(num, device=device).scatter_(0, pair, q)
     q_sh = torch.where(loop, torch.zeros_like(q), per_pair[torch.randperm(num, generator=gen).to(device)][pair])
     ops['calibrated'] = torch.where(loop, torch.ones_like(q), 1.0 - 2.0 * q)
     ops['shuffled'] = torch.where(loop, torch.ones_like(q), 1.0 - 2.0 * q_sh)
-    edge_acc = {name: float(((w[~loop] > 0) == (true_sign[~loop] > 0)).float().mean()) for name, w in ops.items()}
+    edge_acc = {name: float(((w[valid] > 0) == (true_sign[valid] > 0)).float().mean()) for name, w in ops.items()}
     return ops, edge_acc, {'calibrated': q, 'shuffled': q_sh}
 
 
