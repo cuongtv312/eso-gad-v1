@@ -30,6 +30,7 @@ All on the CPU. The graphs are generated from the model the method assumes, so t
 | `operator_learning_toy.py` | Operator learned by variable projection (closed-form readout, leave-one-out loss) | Three starts end within 0.03 (0.6 for the paper's training). Oracle and 20%-flipped oracle scores: test AUPRC 0.72 to 0.95–1.00. Unsigned operator with a learned self-loop: 0.784 against 0.718, and the calibrated-score gain disappears against it. Shuffled scores still move the operator and lower test AUPRC |
 | `eta_manifold_aux_toy.py` | Global $\eta$ from the off-manifold sign target (N16) | Without splitting the features the estimate is about 3 whatever the data. With the split and 2-hop charts both null controls return about 0. The estimate is noisy (0.29 ± 0.37 against 0.75 ± 0.12 for the fit to the true signs). Real scores sign no better than shuffled ones |
 | `eta_local_toy.py` | Local $\eta$ around the global estimate, nested levels with shrinkage | Global estimate reaches 59% to 92% of the oracle global fit (robust charts). Local levels gain nothing measurable even when fitted to the true signs. The held-out auxiliary loss keeps falling as the model gets more local while the true error rises |
+| `wsdm-2026/BWGNN_codebase/stochastic_operator.py --datasets synthetic` | Stochastic operator: $\eta\sim U(0,1)$ and, optionally, scores sampled as Bernoulli($\hat q$), in K = 8 runs (output: best, average, better half) or resampled every epoch in one run; reference is $\eta=0$ averaged over the same K. Real Phase 2 model, 5 splits of a hard synthetic graph, where the calibrated scores are informative | Averaging 8 plain $\eta=0$ runs already gives +6.0 AUPRC, so that is the reference. Calibrated scores: best +19.1, average +15.7, better half +23.7 against it. 20%-flipped oracle scores: +44 to +46. Permuted scores: best −4.3, average −1.8 (worse in 5 of 5 splits), better half +0.0. Sampling the scores adds nothing and hurts single runs (best 52.6 against 68.7). One model trained with a new $\eta$ every epoch reproduces the shape of the $\eta$ profile (41.5 to 63.3 along $\eta$ against 43.6 to 67.3 for separate models; flat for permuted scores) at a fifth of the cost, with a weaker final model (63.3 against 70.0 for the grid) |
 | `toy_chart_em.py` | Chart model against the one-hop descriptor | Cannot run here: its `toy` module was not carried over. The table in the note (chart coordinates 0.928 / 0.571 against raw features 0.745 / 0.202, unsigned) is unverified on this machine |
 
 ## Planned, by gate
@@ -78,6 +79,14 @@ Pass: a paired gain over BWGNN with p below 0.05 on at least three datasets and 
 | D4 | Default-to-BWGNN rule: how often it signs; wins / ties / losses; shuffled-score and 20%-flipped-oracle controls | The guarantee experiments | 0.5 GPU-hours |
 
 Pass: the signed rows beat D3a on at least two datasets and the controls behave (shuffled scores return BWGNN).
+
+### Stochastic operator on real data (not gated; needs a go-ahead)
+
+| ID | Experiment | Measures | Cost |
+| --- | --- | --- | --- |
+| S1 | `stochastic_operator.py --datasets amazon,yelp` (10 splits, K = 8; calibrated, 20%-flipped oracle and permuted scores) | Whether best / average / better-half of K random-$\eta$ runs beats $\eta=0$ averaged over K runs; whether one model trained with a new $\eta$ every epoch gives a usable $\eta$ profile | about 50 minutes, 0.85 GPU-hours |
+
+Expectation from the fixed-$\eta$ grid: with the current calibrated scores the real graphs behave like the permuted control of the toy, so the plain average may lose slightly to the $\eta=0$ ensemble and the better-half output should be neutral. The oracle rows are the check that the mechanism works on real graphs.
 
 ### After the gates
 

@@ -207,6 +207,23 @@ The product of the two off-manifold evidences of an edge, $\hat s_{uv}=4\ell_u\e
 
 ---
 
+## I. Stochastic operator: random $\eta$, sampled scores, best or average model (author's idea, Nov 26)
+
+K runs of Phase 2, each with its own $\eta\sim U(0,1)$ and its own draw of the scores; the output is the best run, or the average of the runs. Code: `wsdm-2026/BWGNN_codebase/stochastic_operator.py` (also a one-run variant that draws a new operator every epoch).
+
+- [x] Implemented with the real Phase 2 model and checked on a hard synthetic graph (5 splits, K = 8).
+- [x] **The reference has to be $\eta=0$ averaged over the same K runs.** Averaging alone is worth +6.0 AUPRC in the toy.
+- [x] With informative scores it works: best +19.1, average +15.7, better half (by validation) +23.7 against that reference; +44 to +46 with 20%-flipped oracle scores.
+- [x] **With permuted scores the plain average loses** (−1.8, worse in 5 of 5 splits) and the best run loses more (−4.3). The better half is neutral (+0.0). Use the better half, not the plain average or the single best.
+- [x] **Sampling the scores does not help.** Bernoulli draws leave the average unchanged and make single runs worse (52.6 against 68.7). Draw $\eta$ only.
+- [x] One model trained with a new $\eta$ every epoch gives the $\eta$ profile in one run (monotone for informative scores, flat for permuted ones) and picks the same $\eta$ as the grid, but its final model is weaker (63.3 against 70.0). It is a cheap selector, not the final model.
+- [ ] **I1. Real data (S1 of `experiment_open_loop.md`)**: Amazon and YelpChi, calibrated, oracle and permuted scores. Needs a go-ahead; about 50 minutes.
+- [ ] **I2. Anchor the pool**: always include $\eta=0$ members, so that the better-half output can fall back to BWGNN.
+- [ ] **I3. Statement for the paper**: for a convex loss the averaged model is no worse than the average member; selection over the pool is N12. Say which output the guarantee covers.
+- Relation to the rest: this is a way of setting $\eta$ (block A4), not a new source of information. With the current calibrated scores the grid found nothing on six datasets, so I1 is expected to be neutral on the calibrated rows.
+
+---
+
 ## E. Risks to watch
 - Chart fitting on sparse or very high-degree graphs (ball size, memory on T-Finance).
 - 20 labeled anomalies for a `d`-dimensional `delta`: reduce dimension first; report sensitivity to the label draw.
