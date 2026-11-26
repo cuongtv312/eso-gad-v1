@@ -1,5 +1,6 @@
 # Only these are tracked: the ESO-GAD source, theory-phase1/, the ICML paper
-# sources and, on the branch open-loop-eso, the open-loop note. Everything else
+# sources and, on the branch open-loop-eso, the open-loop note (on the branch Z2
+# also z2/). Everything else
 # (datasets, third-party baselines, WSDM material, results, build products)
 # stays local.
 /*
@@ -8,6 +9,7 @@
 !/icml-paper/
 !/wsdm-2026/
 !/open-loop-eso/
+!/z2/
 
 # The note's PDF is a build product; it cannot be rebuilt on this machine.
 /open-loop-eso/*.pdf
