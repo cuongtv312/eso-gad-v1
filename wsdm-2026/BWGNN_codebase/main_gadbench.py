@@ -143,8 +143,9 @@ def undirected_pair_index(graph):
     return inverse
 
 
-def calibrate(graph, labels, train_mask, cfg, seed, device, known=None):
-    """Phase 1. Returns (q on device, diagnostics, extras)."""
+def calibrate(graph, labels, train_mask, cfg, seed, device, known=None, fold_columns=None):
+    """Phase 1. Returns (q on device, diagnostics, extras). fold_columns: extra descriptor columns per fold model
+    (edge_calibration.cross_fitted_edge_calibration); None is the paper's calibrator."""
     feat = graph.ndata['feature']
     src, dst = graph.edges()
     self_loop = src == dst
@@ -175,7 +176,7 @@ def calibrate(graph, labels, train_mask, cfg, seed, device, known=None):
         lambda_p=cfg.lambda_p if legacy else 0.0, device=device,
         edge_target=None if legacy else cfg.edge_target,
         pos_weight=bool(cfg.edge_pos_weight), train_on_self_loops=bool(cfg.train_on_self_loops),
-        exact_overlap=cfg.exact_overlap, return_extras=True)
+        exact_overlap=cfg.exact_overlap, return_extras=True, fold_columns=fold_columns)
     diag = {k: v for k, v in diag.items() if isinstance(v, (int, float, bool, str)) or v is None}
 
     if cfg.q_mode == 'shuffled':

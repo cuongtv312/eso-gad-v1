@@ -1,6 +1,6 @@
 # The signed operator as a Z₂ synchronization filter
 
-Nov 26, 2026 · branch `Z2` (from `open-loop-eso`) · checks: `wsdm-2026/BWGNN_codebase/z2_sync_check.py` (CPU, 40 s, 19 of 19 pass) and `z2_real_check.py` (Amazon; 10 of 10 spectral checks, trained runs on 10 splits) · status: Z1–Z6 proved; checked on synthetic graphs and on Amazon. Z6 was added after the Amazon test, which showed that Z4 does not describe a graph with low-degree nodes
+Nov 26, 2026 · branch `Z2` (from `open-loop-eso`) · checks: `wsdm-2026/BWGNN_codebase/z2_sync_check.py` (CPU, 40 s, 19 of 19 pass) and `z2_real_check.py` (Amazon; 10 of 10 spectral checks, trained runs on 10 splits) · status: Z1–Z6 proved; checked on synthetic graphs and on Amazon. Z6 was added after the Amazon test, which showed that Z4 does not describe a graph with low-degree nodes · updated Nov 30: the general form of Z6 for any real signature, and the results on the benchmark graphs (section "On the benchmark graphs"; details in `todo_z2.md` §8 and §9)
 
 ## Why this branch
 
@@ -70,7 +70,25 @@ and for every realization with residual $\hat r$ around its Rayleigh quotient $\
 
 *Proof.* $(L_Wt)_u=\sqrt{d_u}\bar y_u-d_u^{-1/2}\sum_vW_{uv}\bar y_v$. The self-loop contributes $\bar y_u$, an unflipped edge $\bar y_u\bar y_v\cdot\bar y_v=\bar y_u$ and a flipped one $-\bar y_u$, so the sum is $\bar y_u(d_u-2N_u)$ and $(L_Wt)_u=2N_u\bar y_u/\sqrt{d_u}$. $N_u\sim\mathrm{Bin}(d_u-1,\epsilon)$ gives the mean and, summing $d_u\,\mathbb E(2N_u/d_u-\theta_0)^2$, the residual; $\sum_ud_u(1/d_u-1/\bar d)^2=\sum_u1/d_u-n/\bar d\le n/d_{\min}$. The last claim is Chebyshev's inequality for the spectral measure of $t$: $\sum_i(\lambda_i-\hat\theta)^2c_i^2=\hat r^2\|t\|^2$. ∎
 
-Z6 needs no spectral gap and no minimum degree: a node with few edges has a noisy flip fraction but carries weight $d_u$ in $t$. It replaces "the label vector is the slowest mode" by "the label vector sits in a band of width about $2\sqrt{\epsilon(1-\epsilon)/\bar d}$ around $2\epsilon$", which is what a band-pass filter needs. Remark, not checked numerically: for node-driven errors the same computation gives $(L_Wt)_u=2f_ut_u$ with $f_u$ the share of wrongly signed edges at $u$, which is about $\epsilon$ at a correctly believed node and about $1-\epsilon$ at a wrong one; the residual is then about $2(1-2\epsilon)\sqrt{\epsilon(1-\epsilon)}$ at every degree.
+Z6 needs no spectral gap and no minimum degree: a node with few edges has a noisy flip fraction but carries weight $d_u$ in $t$. It replaces "the label vector is the slowest mode" by "the label vector sits in a band of width about $2\sqrt{\epsilon(1-\epsilon)/\bar d}$ around $2\epsilon$", which is what a band-pass filter needs.
+
+**Z6, general form (any real signature; added Nov 30).** Let $W$ be any symmetric real signature on the edges with $W_{uu}=1$, $D_u=\sum_v|W_{uv}|$, $t=D^{1/2}\bar y$, and
+
+$$f_u=\frac1{D_u}\sum_{v:\ \mathrm{sign}(W_{uv})\neq\bar y_u\bar y_v}|W_{uv}|$$
+
+the share of the absolute edge weight at $u$ whose sign disagrees with the truth (the self-loop always agrees; an edge of weight zero counts on neither side). Then, exactly,
+
+$$L_W\,t=\mathrm{diag}(2f_u)\,t,\qquad\frac{t^\top L_Wt}{\|t\|^2}=\hat\theta:=\frac{\sum_uD_u\,2f_u}{\sum_uD_u},\qquad\frac{\|(L_W-\hat\theta)t\|^2}{\|t\|^2}=\frac{\sum_uD_u\,(2f_u-\hat\theta)^2}{\sum_uD_u}.$$
+
+*Proof.* $W_{uv}\bar y_v=\bar y_u\cdot W_{uv}\bar y_u\bar y_v$, and $W_{uv}\bar y_u\bar y_v$ is $|W_{uv}|$ when the sign agrees with the truth and $-|W_{uv}|$ otherwise. Hence $\sum_vW_{uv}\bar y_v=\bar y_uD_u(1-2f_u)$ and $(L_Wt)_u=\sqrt{D_u}\,\bar y_u-\sqrt{D_u}\,\bar y_u(1-2f_u)=2f_ut_u$. The other two expressions follow by taking the inner product with $t$ and the norm. ∎
+
+So the residual of the label vector is the degree-weighted spread of $2f_u$ over the nodes, with no probabilistic assumption. Three readings:
+
+- **Z6 above is the case $f_u=N_u/d_u$** with independent flips; **Z1 is $f\equiv0$.**
+- **On the unsigned graph $f_u$ is the heterophily of the node.** If it is $f_A$ at every anomaly and $f_N$ at every normal node, the residual is $2|f_A-f_N|\sqrt{\pi(1-\pi)}$ with $\pi$ the anomalies' share of the total degree. On Amazon $f_A=0.914$ and $f_N\approx0.05$ (shares over the edges; the self-loop is negligible at a mean degree of 764). **What a signature has to do is close the gap between $f_A$ and $f_N$; pooled edge accuracy does not measure that.**
+- **Node-driven errors** give $f_u\approx\epsilon$ at a correctly believed node and $\approx1-\epsilon$ at a wrong one, so the residual is about $2(1-2\epsilon)\sqrt{\epsilon(1-\epsilon)}$ at every degree: the mean degree does not help, which is Z5 seen from this side.
+
+Checked on Nov 30 on a random graph with Gaussian edge weights ($n=400$): the identity to $3\cdot10^{-15}$, Rayleigh quotient and residual to all printed digits. It is not among the 19 checks of `z2_sync_check.py`. Caveat found by the audit (`todo_z2.md` §8, reading 6): the self-loop is part of $D_u$, so shrinking all edge weights lowers every $f_u$ and the residual without any information (Questions: 0.463 to 0.137). As a diagnostic use the share over the edges only; as an objective the identity needs a normalization first.
 
 ## Checks (synthetic camouflage graphs, n = 1500, 3 graphs per row)
 
@@ -155,6 +173,48 @@ Alignment $\cos^2$ of the slowest mode with $D^{1/2}\bar y$, and AUROC of that m
 3. **Sources that can satisfy it are observations of the pair**: a relation type, a rating or trust value, a timestamp. Anything computed from $x_u$, $x_v$ and node posteriors falls under Z2 to the extent that it factorizes.
 4. **A measurable quantity follows.** Split a signature into its best product-form approximation $b_ub_v$ and the rest; only the rest can help. `edge_structure_probe.py` and the node-part / residual diagnostics on `dtu` already estimate this.
 
+## On the benchmark graphs (Nov 29–30)
+
+Two questions followed from the Amazon test: do the benchmark files record anything about a pair that is not a function of its endpoints, and can the paper's calibrator be given such a source. Both were tested; the plan, the tables and the checks are in `todo_z2.md` (§8 the audit, §9 ESO-GAD-C). Summary of what was found.
+
+**1. The edges of most benchmark graphs are label-neutral** (`z2_audit.py`, all labels, no training, 64 s). On four graphs the share of heterophilic edges equals what the degrees alone give: Amazon 0.051 against 0.054, YelpChi 0.227 against 0.239, Questions 0.160 against 0.164, Reddit 0.053 against 0.052. Tolokers is slightly assortative (0.405 against 0.447) and Weibo strongly (0.023 against 0.093). In the terms of Z6's general form, with the gate "an anomaly's wrong-sign share of the edge weight below 1/2, with coverage":
+
+| Graph | $f$ at an anomaly, unsigned | best single covariate value | anomalies it reaches | gate |
+| --- | --- | --- | --- | --- |
+| Amazon | 0.914 | 0.590 (relations U-P-U and U-V-U together) | 9.5% | fail |
+| YelpChi | 0.816 | **0.091** (same user, R-U-R; 1.28% of the edges) | 18.2% | pass for the covered nodes only |
+| Weibo | 0.240 | 0.064 (highest overlap quintile) | 96.5% | already below 1/2; little room |
+| Tolokers | 0.602 | 0.546 (overlap) | 56.0% | fail |
+| Questions | 0.891 | 0.837 (overlap) | 27.8% | fail |
+| Reddit | 1.000 | none (bipartite: no anomaly is adjacent to an anomaly) | | fail |
+
+One covariate is real pair evidence: a same-user edge of YelpChi joins two reviews of the same class 91% of the time at an anomaly and 99.8% at a normal review. Pooled into one weight over all edges it is drowned (R-S-R has 65 times its volume); it has to be its own channel. This audit measures evidence, not detection: no model has been trained on it. No graph offers evidence for negative signs; the YelpChi evidence is for an unsigned, relation-specific weight.
+
+**2. Off-manifold edge columns in the paper's calibrator change nothing** (ESO-GAD-C: `offmanifold.py`, `run_esogad_c.py`; the paper's calibrator, target and learned $\eta$, plus eight symmetric columns from label-free local charts and the displacement of the labeled anomalies; test AUPRC, 10 splits).
+
+| Graph, labels | BWGNN | ESO-GAD | ESO-GAD-C | C − ESO-GAD | permuted control − ESO-GAD |
+| --- | --- | --- | --- | --- | --- |
+| Reddit, 100 | 4.20 | 4.25 | 4.07 | −0.18 (p = 0.28) | −0.00 |
+| Weibo, 100 | 89.57 | 88.28 | 88.53 | +0.25 (p = 0.28) | +0.37 |
+| Tolokers, 100 (four runs) | 38.7 to 39.0 | 37.6 to 38.0 | 36.9 to 37.9 | −0.83, −0.04, −0.65, −0.56 | |
+| Tolokers, 300 (three chart sizes) | 41.5 to 41.6 | 41.2 to 41.4 | 41.3 to 41.6 | −0.13, +0.41, +0.23 | |
+| Tolokers, 1,000 (three chart sizes) | 44.4 to 44.6 | 43.8 to 44.1 | 43.5 to 44.9 | −0.57, +0.37, +1.18 | |
+| Tolokers, 1,000, 4 directions, mean of three runs | 44.60 | 43.92 | 44.43 | +0.51 (5 wins of 10, p = 0.77) | −0.19 |
+
+- **No reproducible difference from ESO-GAD on any graph or label budget**, and ESO-GAD-C never beats BWGNN reliably. Two single-run results with p below 0.05 (−0.83 on Tolokers at 100 labels; +1.21 against the control at 1,000 labels) both failed to reproduce.
+- **The evidence does not sharpen with labels.** As a node score it has AUROC 0.59 to 0.60 with 20 labeled anomalies and 0.56 to 0.58 with 60 or 200, at every chart size. The limit is its model (one displacement of the anomalies), not the number of labels.
+- **The columns are functions of the two endpoints**, so Z2 and Z5 predicted this outcome to the extent that they factorize; the edge AUROC of the calibrator is unchanged by them on all three graphs.
+- **ESO-GAD does not beat BWGNN on Tolokers at any budget** (−1.4 to −0.0, none significant); more labels help every method equally (BWGNN 39.0, 41.5, 44.5).
+- **On Weibo the calibrator hurts**: it raises an anomaly's wrong-sign share from 0.24 (unsigned) to 0.67, because the paper's target takes the unlabeled endpoint of a singly-labeled edge as normal and 76% of an anomaly's neighbours are anomalies. The calibrator (edge AUROC 0.659) is worse than one of its input columns alone (0.70).
+
+**3. Three facts about the measurement itself.**
+
+- **Phase 1 is not deterministic on the GPU.** Over three identical runs the 10-split mean moves by 0.30 AUPRC for ESO-GAD, 0.29 for BWGNN at that budget, and 1.11 for ESO-GAD-C. A paired test over the splits of one run ignores this. Differences below about one point need reruns averaged per split or a deterministic Phase 1; this applies to the paper's tables as well.
+- **Weibo is evaluated after one gradient step** under the GADBench protocol (unnormalized features with entries up to 1,250; the model is selected at epoch 0 in 8 or 9 of 10 splits and collapses afterwards).
+- **Reddit is at chance** (AUPRC 4.2% at an anomaly rate of 3.3%).
+
+**What this means for the claim.** The theory stands and is sharper: the oracle and independent-error results on Amazon show what the operator does with pair evidence, and Z2, Z5 and the general form of Z6 explain every null result so far. What is missing is a benchmark source of pair evidence: on these six graphs the only one is YelpChi's same-user relation, which reaches 18% of the anomalies. A paper whose positive claim rests on signs needs at least one benchmark that records per-edge evidence (edge types and timestamps, ratings or trust values, direction of payment), or it should be framed as a characterization: when a signed operator can help, with a certificate, and why it cannot on the standard graphs. Cost of the work in this section: 0.58 GPU-hours.
+
 ## Relation to the existing results
 
 | Here | Earlier | Change |
@@ -163,7 +223,7 @@ Alignment $\cos^2$ of the slowest mode with $D^{1/2}\bar y$, and AUROC of that m
 | Z2 | N4 (endpoint-only signs carry no neighbour information), N3 | exact operator identity, soft beliefs included; the XOR corollary |
 | Z3, Z4 | N17 (candidate) | proved, with the exact expectation (the $2\epsilon D^{-1}$ term) and an explicit bound; the candidate's "$(1-2\epsilon)\sqrt d$ exceeds a constant" is the heuristic rate |
 | Z5 | N17 (candidate), second half | proved; alignment in closed form |
-| Z6 | none | new: exact identity $L_Wt=\mathrm{diag}(2N_u/d_u)t$; band statement without a gap condition |
+| Z6 | none | new: exact identity $L_Wt=\mathrm{diag}(2N_u/d_u)t$; band statement without a gap condition; general form $L_Wt=\mathrm{diag}(2f_u)t$ for any real signature |
 
 ## Related work the statements build on
 
@@ -267,6 +327,8 @@ None of the mathematics is new in isolation: balance and switching are from the 
 
 ## Next (each needs a go-ahead for real data)
 
-1. The two error models on the other six GADBench graphs, with the Z6 quantities (Amazon is done, above): does the mean degree predict where independent signs help? The sparse graphs are the test, since Z6's bandwidth grows as $1/\sqrt{\bar d}$.
-2. Relation types on Amazon and YelpChi as an observed signature: heterophily per relation and per class, then relation-conditional signs against $\eta=0$.
-3. Whether signed fraud graphs with observed ratings or trust values are usable under the protocol.
+1. **YelpChi's same-user relation as its own channel** against BWGNN and ESO-GAD, with Weibo (overlap-weighted) as a ceiling check and Amazon as the case where the theory predicts no gain (`todo_z2.md`, step 2). This replaces the earlier item on relation-conditional signs: the audit showed which relation carries evidence.
+2. **Scope decision**: one or two benchmarks that record per-edge evidence (DGraph-Fin, a signed fraud graph with ratings or trust values, Elliptic with the direction of payment), or the characterization framing.
+3. **Reruns averaged per split, or a deterministic Phase 1**, before any comparison below one AUPRC point is reported.
+4. The two error models of the Amazon test on the other GADBench graphs, with the Z6 quantities: does the mean degree predict where independent signs help? The sparse graphs are the test, since Z6's bandwidth grows as $1/\sqrt{\bar d}$.
+5. The general form of Z6 as a check in `z2_sync_check.py` (CPU), and its normalized version as an objective.

@@ -310,7 +310,8 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
                                    max_edges_for_common_neighbors=5_000_000,
                                    lambda_p=0.0, oracle_lu=False, device=None,
                                    edge_target=None, pos_weight=True, train_on_self_loops=True,
-                                   exact_overlap=False, return_extras=False, descriptor=None):
+                                   exact_overlap=False, return_extras=False, descriptor=None,
+                                   fold_columns=None):
     """Runs Algorithm 1 steps 1-3 and returns a frozen, per-edge calibrated
     heterophily probability tensor q (shape [num_edges], no grad), plus a
     diagnostics dict for reporting edge-calibration quality (Sec 5, G1/G2).
@@ -358,6 +359,11 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
     z_uv (for calibrators on other inputs, e.g. pair statistics only). It must
     be label-free and symmetric in the two endpoints. Folds, targets, loss and
     scoring rule are unchanged.
+    fold_columns: a list of k tensors [num_edges, c] of extra descriptor
+    columns, one per fold model (symmetric in the two endpoints). Fold model j
+    is trained and applied on [z_uv, fold_columns[j]]. Columns that were
+    computed with labels must not use a label of fold j in entry j; label-free
+    columns are the same tensor k times. None leaves everything unchanged.
     """
     if edge_target is not None and edge_target not in EDGE_TARGETS:
         raise ValueError('unknown edge_target {!r}'.format(edge_target))
@@ -376,6 +382,10 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
     else:
         z = descriptor.detach().float().cpu()
         model_feat_dim, model_struct_dim = 0, z.shape[1] - 1     # the predictor's input width is 2 * feat + 1 + struct
+    if fold_columns is not None:
+        if len(fold_columns) != k or any(c.shape[0] != z.shape[0] for c in fold_columns):
+            raise ValueError('fold_columns needs one [num_edges, c] tensor per fold')
+        model_struct_dim += fold_columns[0].shape[1]
     src, dst = graph_cpu.edges()
     self_loop_mask = src == dst
 
@@ -415,8 +425,15 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
         y_lab_dev = torch.where(u_labeled, labels_cpu[src], labels_cpu[dst]).float().to(device)
         unl_dev = torch.where(u_labeled_dev, dst_dev, src_dev)   # the unlabeled endpoint of an E_LU edge
 
+    def z_of(j):
+        """Descriptor of fold model j."""
+        if fold_columns is None:
+            return z_dev
+        return torch.cat([z_dev, fold_columns[j].detach().float().to(device)], dim=1)
+
     models = [None] * k
     for j in range(k):
+        z_j = z_of(j)
         eligible_ll = both_labeled_dev & (fu_dev != j) & (fv_dev != j)
         # Node-wise cross-fitting extended to E_LU (weak_edge_supervision.tex,
         # point 4): exclude every edge whose pseudo target depends on a
@@ -438,21 +455,21 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
             if pooled.sum().item() < 4 or hard.all().item() or (~hard).all().item():
                 continue
             models[j] = _train_fold_predictor(
-                z_dev, t_pool, pooled, model_feat_dim, model_struct_dim, hidden_dim, epochs, lr, weight_decay,
+                z_j, t_pool, pooled, model_feat_dim, model_struct_dim, hidden_dim, epochs, lr, weight_decay,
                 use_pos_weight=pos_weight)
             continue
 
         if eligible_ll.sum().item() < 4 or t_dev[eligible_ll].sum().item() == 0 or (~t_dev[eligible_ll].bool()).sum().item() == 0:
             continue
         models[j] = _train_fold_predictor(
-            z_dev, t_dev, eligible_ll, model_feat_dim, model_struct_dim, hidden_dim, epochs, lr, weight_decay,
-            z_lu=z_dev, t_lu=t_lu_dev, eligible_lu=eligible_lu,
+            z_j, t_dev, eligible_ll, model_feat_dim, model_struct_dim, hidden_dim, epochs, lr, weight_decay,
+            z_lu=z_j, t_lu=t_lu_dev, eligible_lu=eligible_lu,
             lambda_p=0.0 if edge_target == 'e2' else lambda_p, use_pos_weight=pos_weight)
 
     with torch.no_grad():
         E = z_dev.shape[0]
         probs = torch.stack([
-            torch.sigmoid(models[j](z_dev)) if models[j] is not None else torch.full((E,), 0.5, device=device)
+            torch.sigmoid(models[j](z_of(j))) if models[j] is not None else torch.full((E,), 0.5, device=device)
             for j in range(k)
         ], dim=0)  # [K, E]
 
