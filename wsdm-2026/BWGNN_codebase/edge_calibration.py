@@ -311,7 +311,7 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
                                    lambda_p=0.0, oracle_lu=False, device=None,
                                    edge_target=None, pos_weight=True, train_on_self_loops=True,
                                    exact_overlap=False, return_extras=False, descriptor=None,
-                                   fold_columns=None):
+                                   fold_columns=None, return_fold_probs=False):
     """Runs Algorithm 1 steps 1-3 and returns a frozen, per-edge calibrated
     heterophily probability tensor q (shape [num_edges], no grad), plus a
     diagnostics dict for reporting edge-calibration quality (Sec 5, G1/G2).
@@ -364,6 +364,9 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
     is trained and applied on [z_uv, fold_columns[j]]. Columns that were
     computed with labels must not use a label of fold j in entry j; label-free
     columns are the same tensor k times. None leaves everything unchanged.
+    return_fold_probs=True (with return_extras) adds to the extras the output
+    of every fold model on every edge, 'fold_probs' [k, num_edges] on the CPU
+    (0.5 for a fold that could not be trained), and 'fold_trained' [k].
     """
     if edge_target is not None and edge_target not in EDGE_TARGETS:
         raise ValueError('unknown edge_target {!r}'.format(edge_target))
@@ -485,6 +488,7 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
         weights = mask / mask.sum(dim=0, keepdim=True).clamp(min=1.0)
         q = (weights * probs).sum(dim=0)
 
+        fold_probs = probs.cpu() if return_fold_probs else None
         q = torch.where(self_loop_mask.to(device), torch.zeros_like(q), q)  # a node is trivially homophilic with itself
         q_cpu = symmetrize_edge_values(graph_cpu, q.cpu())  # graph structural query (edge_ids) is CPU-only
         q = q_cpu.to(device).clamp(0.0, 1.0)
@@ -518,6 +522,9 @@ def cross_fitted_edge_calibration(graph, feat, labels, train_mask, k=5, hidden_d
     if return_extras:
         extras = {'fold_of': fold_of, 'pi_oof': None if pi_oof is None else pi_oof.cpu(),
                   'both_labeled': both_labeled, 'exactly_one_labeled': exactly_one_labeled}
+        if return_fold_probs:
+            extras['fold_probs'] = fold_probs
+            extras['fold_trained'] = [m is not None for m in models]
         return q, diagnostics, extras
     return q, diagnostics
 

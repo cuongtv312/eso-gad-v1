@@ -5,6 +5,9 @@ ANALYSIS WITH ALL LABELS, no training. For every graph and every label-free pair
     relation      pattern of the relations that join the pair (Amazon, YelpChi; DGL's multi-relation files)
     reciprocity   the edge is stored in both directions or in one (graphs shipped directed)
     overlap       quintile of the Jaccard index of the two neighborhoods (every graph)
+    direction     graphs stored directed: this node points to the other, the other points to this node, or both
+                  (Elliptic: payer / payee; Bitcoin-OTC: rater / rated). Added Dec 2, pair_evidence.py
+    rating        Bitcoin-OTC: sign of the pair's rating; the rating this node gave; the rating this node received
 
 it reports, per covariate value: the share of the edges; H[i] = P(the other endpoint is an anomaly | this endpoint has
 class i); the assortativity r = H[1] - H[0] (0: the edge says nothing about the labels; < 0: endpoints agree less than
@@ -34,6 +37,7 @@ import numpy as np
 import torch
 
 import gadbench
+import pair_evidence
 from edge_calibration import common_neighbors_chunked
 from radius_extension import lowpass_powers, seed_vector
 
@@ -124,6 +128,13 @@ def audit(name, device, out_dir):
         value, names = reciprocity_covariate(name, graph)
         if int((value[~loop] == 1).sum()) > 0:
             covs['reciprocity'] = (value, names)
+        covs['direction'] = (pair_evidence.direction(name, graph), {1: 'this node points to the other', 2: 'the other points to this node', 3: 'both directions'})
+    if name in pair_evidence.RATED:
+        given, received, pair = pair_evidence.ratings(name, graph)
+        sign = lambda r: torch.where(r.isnan(), torch.zeros(r.numel(), dtype=torch.long), torch.where(r < 0, 2, 1))
+        covs['pair rating'] = (sign(pair), {1: 'non-negative', 2: 'negative'})
+        covs['rating this node gave'] = (sign(given), {1: 'non-negative', 2: 'negative'})
+        covs['rating this node received'] = (sign(received), {1: 'non-negative', 2: 'negative'})
     covs['overlap'] = overlap_covariate(graph, device)
 
     def table(value, names):

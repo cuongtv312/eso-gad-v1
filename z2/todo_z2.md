@@ -274,3 +274,178 @@ Open, in the order I recommend (each needs a go-ahead):
 3. A deterministic Phase 1 (or the averaging rule) as the standard for every later comparison, the paper's tables included.
 
 GPU-hours used on this branch: 0.17 (Amazon test) + 0.58 (§8 and §9), of about 6.4 over all branches.
+
+## 11. Label propagation as the warm-up Phase 1 (Dec 1)
+
+Asked for by the author. Theory (five statements), code, results and assessment: `lp_warmup.md`. In one paragraph: the edge heterophily extracted from propagated beliefs is a product form, so Z2 applies exactly; outside Weibo the calibrated beliefs call almost no node anomalous and the signature has 0.01 to 0.06% negative edges; on Weibo the propagated belief alone reaches AUPRC 95.0 (BWGNN 89.6) but the signed operator gains nothing from it and its signs cost 1.5 against the same weights without signs. No reliable gain over BWGNN on Reddit, Weibo, Tolokers or Questions. The run was stopped by the author before Amazon and YelpChi. True signs (oracle) give +95.8, +87.0, +54.7 and +2.2 on Reddit, Questions, Tolokers and Weibo. 0.35 GPU-hours.
+
+## 12. Four Phase 1 sources with the learned and the grid η, against BWGNN (Dec 1)
+
+`run_eta_compare.py`, Reddit, Weibo, Tolokers, Questions, 10 splits, three reruns as separate processes; tables and findings in `lp_warmup.md` (section "Learned η and grid η"). Average rank among nine methods in AUPRC: warm-up + LP with the learned η 2.00 (above BWGNN on 3 of 4 graphs, mean +0.18), LP with the learned η 3.50, warm-up + LP with the grid 3.50, BWGNN 4.00, ESO-GAD 5.50 (learned) and 6.00 (grid), ESO-GAD-C 6.50 (grid) and 8.75 (learned). The grid does not help any source; its choice is spread over all five values. Nothing is significantly above BWGNN on any graph. 0.55 GPU-hours.
+
+## 13. Learned-grid η for LP and warm-up + LP (Dec 1–2)
+
+η learned from 3 or 5 starts, best validation AUPRC reported; `run_eta_compare.py --starts`; stopped by the author in the third rerun (Questions has two reruns). Tables in `lp_warmup.md` (section "Learned-grid η"). The learned η ends where it starts (0.1 → 0.09–0.10, …, 0.9 → 0.89–0.90), so the rule is a selection among fixed operators. Mean Δ AUPRC to BWGNN for warm-up + LP: one start at 0.5 +0.18, 3 starts +0.02, 5 starts −0.51, fixed grid −0.12; for LP: +0.01, −0.04, +0.09, −0.31. Nothing reliably above BWGNN. 0.4 GPU-hours.
+
+## 14. The signed operator as a regularizer (Dec 2)
+
+Asked for by the author; Questions and Tolokers only. Theory R1–R8, predictions written before the run, results and assessment: `signed_regularizer.md`. BWGNN is the prediction model; the scores enter through a random training strength or a consistency loss between the unsigned and the signed view. Primary comparison negative (random η with LP scores: −0.04 on Questions, −0.91 on Tolokers). A consistency loss helps on Questions (+0.74 AUPRC at λ = 10, 8 wins of 10, p = 0.027) but equally with permuted scores (+0.61) and with a DropEdge view (+0.58), and it hurts on Tolokers (−0.38 to −1.67). The sharpness is not lower. Direction between the two graphs as R6 predicts (r√d = 0.05 against 0.9). 0.17 GPU-hours.
+
+Held-out test on Reddit and YelpChi (Dec 2, 0.25 GPU-hours): as predicted, the consistency loss helps on Reddit (all six rows above BWGNN; with a DropEdge view +0.65 AUPRC, 8 wins of 10, p = 0.027, and +3.3 AUROC) and is neutral on YelpChi (−0.54 to +0.71, none significant). Mean effect of the six consistency rows by r√d: Questions (0.05) +0.53, Reddit (0.1) +0.36, YelpChi (0.7) +0.07, Tolokers (0.9) −0.88. Best method over the four graphs: consistency with a DropEdge view (3 of 4 above BWGNN, mean +0.39, pooled p = 0.064); with the LP scores −0.26. Amazon and Weibo not run.
+
+## 15. Quick search: benchmarks and prior work with per-edge evidence (Dec 2)
+
+Web search, about a dozen queries; search excerpts only, no paper read in full. Items marked (unverified) rest on one secondary source.
+
+- **Anomaly setting.** Elliptic (on disk: 203,769 nodes, 234,355 payment edges stored directed, time step 1 to 49 as the first feature); DGraph-Fin (directed emergency-contact edges, dynamic; 11 edge types and a per-edge timestamp per a data card, 19 relations per another paper: unverified); rating platforms of REV2 (Kumar et al., WSDM 2018: Bitcoin OTC and Alpha, Epinions, Amazon, Flipkart; signed ratings with timestamps and fraud labels for users; label construction unverified); Ethereum phishing network (2.97M nodes, 13.6M edges with amount and timestamp, 1,165 labeled phishers); IBM's synthetic AML data (edge-level laundering labels: an edge-classification task, a different problem). T-Social has one untyped relation.
+- **Known for our own graphs.** YelpChi's relation table is published: label similarity 0.90 for R-U-R and 0.05 for R-T-R and R-S-R; Amazon 0.19 / 0.04 / 0.03 (HA-GNN's table; our audit: 0.909 for R-U-R). The same-user evidence is known and is what multi-relation detectors use.
+- **Heterophily setting.** Dir-GNN (Rossi et al., LoG 2023): keeping edge direction raises the effective homophily of heterophilic graphs, gains of 10 to 15%, negligible on homophilic graphs. H2GB (KDD 2025): nine heterophilic graphs with edge types. The standard heterophily benchmarks (Platonov et al., where Tolokers and Questions come from) have no edge features.
+- **Homophily setting.** ogbn-proteins is the standard node-classification benchmark with edge features (8 per edge, no node features); otherwise little: with a homophilic graph the unsigned operator already works, which is what the theory says.
+- **Prior work that overlaps the theory and must be read before any novelty claim**: Choi et al., "Better Not to Propagate: Understanding Edge Uncertainty and Over-smoothing in Signed Graph Neural Networks" (arXiv 2408.04895): signed propagation loses to blocked propagation when the edge-classification error is high; and their "Improving Signed Propagation for Graph Neural Networks in Multi-Class Environments" (arXiv 2301.08918).
+- **Cheapest next steps** (each needs a go-ahead): the audit of §8 on Elliptic with direction and time step as pair covariates (a minute, no training); then the REV2 Bitcoin graphs, where the signs are observed.
+
+## 16. Setup for Elliptic and Bitcoin-OTC (Dec 2)
+
+Asked for by the author. Setup, the label-based audit and a one-split smoke test are done; the full comparison is not run.
+
+**Data.**
+
+- **Elliptic** is used as stored in the data folder: 203,769 transactions, 234,355 payment edges stored directed, 46,564 labeled (4,545 illicit, 9.8%), the GADBench semi-supervised splits (100 labels with 20 anomalies, 46,364 test nodes), 166 features with entries up to 289, time step 1 to 49 as the first feature. No edge joins two time steps, so time is not pair evidence.
+- **Bitcoin-OTC** was downloaded (REV2 release and SNAP; `wsdm-2026/datasets_raw/bitcoin_otc/`, untracked; only the CSV files are read) and built by `prepare_bitcoin_otc.py` (run with `python -I`): 5,881 users, 35,592 ratings in −10..10 with timestamps (10.0% negative), 316 labeled users (180 fraudulent, 136 benign). No node features exist; 12 label-free statistics of a user's own ratings are used. Splits: stratified over the labeled users, columns 10–19 train 63 / val 63 / test 190 (the GADBench split of 100 labels with 20 anomalies does not fit 316 labels of which 57% are fraudulent).
+- **The Bitcoin-OTC labels are a function of the edges.** REV2 defines benign users as the founder and the users he rated at least +5, and fraudulent users as those these trusted users uniformly rated at most −5. On the files: the founder is user 1, the rule gives 169 of the 180 published fraudulent users, and every fraudulent user is rated by a benign one. Two graphs are written: `bitcoin_otc` (all ratings; a positive control, circular as a benchmark) and `bitcoin_otc_clean` (the 1,743 ratings given by a labeled benign user to a labeled user removed, 4.9% of all; features recomputed). In the clean graph 50 labeled users have no rating left, which itself marks them.
+
+**Code.** `pair_evidence.py` (direction and ratings aligned with the symmetrized graph), new covariates in `z2_audit.py` (direction; pair rating; rating given; rating received), `run_pair_evidence.py` (BWGNN, ESO-GAD, and for rated graphs the observed rating signs at η = 1, with the learned η, the rating values, and the signs permuted over pairs), two names added to `dataset.py`'s list. `theory_check.py synthetic`: 41 of 41.
+
+**Audit** (`z2_audit.py --datasets elliptic,bitcoin_otc,bitcoin_otc_clean --out_dir ../../output/z2/audit_pair`; all labels, no training).
+
+| Graph | heterophilic edges (by chance) | covariate value | share | P(neighbour anomalous) at an anomaly / at a normal node | assortativity |
+| --- | --- | --- | --- | --- | --- |
+| Elliptic | 0.046 (0.096) | this node pays the other | 50% | 0.522 / 0.023 | +0.499 |
+| Elliptic | | the other pays this node | 50% | 0.561 / 0.026 | +0.535 |
+| Bitcoin-OTC | 0.339 (0.438) | pair rating non-negative | 69.8% | 0.742 / 0.083 | **+0.659** |
+| Bitcoin-OTC | | pair rating negative | 30.2% | 0.189 / 0.859 | **−0.670** |
+| Bitcoin-OTC | | reciprocated / one-way | 50.9% / 49.1% | 0.452 / 0.135; 0.489 / 0.429 | +0.317 / +0.060 |
+
+- **Elliptic: direction is not pair evidence.** The graph is already assortative (an illicit transaction's neighbour is illicit 52 to 56% of the time, a licit one's 2.5%), equally in both directions. The wrong-sign share at an anomaly is 0.46 on the unsigned graph. With a mean degree of 2.3 the 100 seeds reach almost nothing (spreading AUROC 0.50 at one hop, 0.66 at sixteen). Elliptic is a sparse relative of Weibo, not a case for signs.
+- **Bitcoin-OTC: the first graph on which negative signs are supported.** A negatively rated pair is heterophilic 81% of the time at a fraudulent user and 86% at a benign one; a non-negatively rated pair is homophilic 74% and 92% of the time. Signing by the rating lowers the wrong-sign share from 0.523 / 0.251 (fraudulent / benign) to 0.225 / 0.096, and training-free spreading rises from AUROC 0.777 to 0.873 at one hop and from 0.898 to 0.971 at four. This is measured on the graph that contains the label-defining ratings.
+- **The clean graph cannot be audited this way**: the truth of an edge needs two labels, and the labeled pairs that remain all have a fraudulent rater. Whether the remaining ratings (from unlabeled users) carry the evidence can only be seen in the trained comparison.
+
+**Smoke test** (split 0, one run; not a result): Bitcoin-OTC BWGNN 98.9 AUPRC (the features include the mean rating received, so the full graph is near its ceiling), clean graph BWGNN 91.2 and rating signs at η = 1 92.6; Elliptic BWGNN 47.0 AUPRC / 89.4 AUROC, ESO-GAD 47.7 / 90.2.
+
+**To run** (about 5 minutes for three reruns; needs a go-ahead): `for k in 0 1 2; do python run_pair_evidence.py --datasets bitcoin_otc,bitcoin_otc_clean,elliptic --rerun $k --out_dir ../../output/z2/pair_evidence; done`.
+
+**Open choices**: the split for Bitcoin-OTC (20 / 20 / 60% of 316 labeled users); whether the clean graph should remove the label-defining ratings (done) or keep the edges and hide their ratings; Bitcoin-Alpha (same format, 240 labeled users) is downloaded and can be built with `--prefix alpha --name bitcoin_alpha`.
+
+## 17. Recheck of ESO-GAD against BWGNN, Phase 1 fold by fold, and hard edge predictions on Reddit (Dec 2–3)
+
+Asked for by the author. Three runs, about 17 minutes of GPU time in total (13 + under 1 + 2.4), peak 4.4 GB. Nothing here changes the method.
+
+**17.1 Recheck against BWGNN** (`run_eta_compare.py --sources "ESO-GAD"`, nine graphs, `output/z2/esogad_recheck/`). The author stopped the run after the first rerun: 10 splits on eight graphs, 8 of 10 on YelpChi, one run each (single-run means move by about 0.3 AUPRC).
+
+| Graph | BWGNN AUPRC | ESO-GAD, learned η: Δ (wins / losses, p) | ESO-GAD, grid η: Δ (wins / losses, p) |
+| --- | --- | --- | --- |
+| Amazon | 81.67 | −0.31 (6 / 4, 0.77) | +0.62 (4 / 5, 0.77) |
+| YelpChi (8 splits) | 23.58 | −0.12 (3 / 5, 0.84) | −0.20 (5 / 3, 0.74) |
+| Reddit | 4.20 | +0.05 (5 / 5, 0.85) | +0.01 (4 / 5, 0.86) |
+| Weibo | 89.57 | −1.29 (1 / 9, 0.08) | −0.74 (2 / 4, 0.18) |
+| Tolokers | 38.66 | −0.94 (5 / 5, 0.28) | −0.73 (3 / 7, 0.13) |
+| Questions | 6.96 | −0.14 (5 / 5, 0.85) | −0.20 (3 / 7, 0.38) |
+| Elliptic | 49.86 | +0.21 (7 / 3, 0.56) | +0.33 (7 / 3, 0.43) |
+| Bitcoin-OTC clean | 93.51 | −0.42 (2 / 8, 0.13) | −0.50 (2 / 6, 0.40) |
+| Bitcoin-OTC full | 98.18 | +0.23 (7 / 3, 0.70) | −0.14 (1 / 2, 0.29) |
+
+ESO-GAD is above BWGNN on 3 of 9 graphs with either rule (mean Δ AUPRC −0.30 learned, −0.17 grid; AUROC −0.16 and −0.21). No positive difference is significant. Amazon's +0.62 with the grid is inside the noise: the grid's own η = 0 member scored 81.25 against 81.67 for the BWGNN row. The learned η ends at 0.49 to 0.52 everywhere.
+
+**17.2 Phase 1 fold by fold** (`phase1_fold_report.py`, new; `edge_calibration.cross_fitted_edge_calibration(..., return_fold_probs=True)` returns each fold model's output; `output/z2/phase1_folds/report.md`). A pair counts as predicted heterophilic above 0.5; truth from all labels. Final q over the 10 splits:
+
+| Graph | truly heterophilic (base rate) | predicted | precision | recall | accuracy (all-homophilic) | edge AUROC |
+| --- | --- | --- | --- | --- | --- | --- |
+| Reddit | 4,164 of 78,516 (5.3%) | 1,223 ± 2,131 | 6.0% | 2.7% | 93.4% (94.7%) | 0.500 ± 0.081 |
+| Questions | 24,633 of 153,540 (16.0%) | 44,192 ± 22,028 | 18.6% | 35.3% | 66.5% (84.0%) | 0.556 ± 0.046 |
+| Bitcoin-OTC full | 508 of 1,498 with known truth (33.9%) | 470 ± 67 | 55.5% | 51.9% | 69.9% (66.1%) | 0.732 ± 0.028 |
+
+- Reddit: on split 0 every fold model outputs "homophilic" on all pairs, its own training pairs included (fit = 1 − share of positive targets); no pair is predicted on 6 of 10 splits. The graph is bipartite (users and subreddits; every edge of an anomalous user is heterophilic), and a split has 2 or 3 pairs with two labels.
+- Questions: four of five fold models fit their training pairs at 100% (607 inputs, about 550 pairs) and predict at the base rate on unseen pairs (precision 16%, AUROC 0.50 on split 0).
+- Bitcoin-OTC full: a real signal (precision 55% against 34%). The one-label target ("the other end is normal") is right on 62% of the pairs where it can be checked, because 57% of the labeled users are fraudulent.
+
+**17.3 Other cut-offs on Reddit** (`phase1_fold_report.py --sweep`). Lowering the threshold buys recall at the chance rate: q > 0.4 flags 3.1% of the pairs at precision 8.8% and recall 5.6%; q > 0.2 flags 23.1% at 5.5% and 25.2%; q > 0.1 flags 73.1% at 5.0% and 69.5%. Mean score 0.164 on heterophilic and 0.158 on homophilic pairs; the ranking is reversed (AUROC 0.40 to 0.44) on four splits.
+
+**17.4 Hard predictions in the operator on Reddit** (`run_hard_threshold.py`, new; q̂ = 1 where q > 0.4; 10 splits, 3 reruns; `output/z2/hard_threshold/`).
+
+| Method | AUROC | AUPRC | Δ AUROC vs BWGNN (wins / losses, p) | Δ AUPRC vs BWGNN (wins / losses, p) |
+| --- | --- | --- | --- | --- |
+| BWGNN | 57.87 ± 4.16 | 4.20 ± 0.54 | | |
+| ESO-GAD, learned η (soft q) | 57.86 ± 4.08 | 4.24 ± 0.68 | −0.01 (5 / 5, 1.00) | +0.05 (5 / 5, 0.85) |
+| hard, η = 1 | 57.07 ± 3.75 | 4.17 ± 0.60 | −0.80 (3 / 7, 0.56) | −0.02 (5 / 5, 1.00) |
+| hard, learned η | 57.18 ± 3.93 | 4.07 ± 0.41 | −0.68 (2 / 8, 0.06) | −0.12 (5 / 5, 1.00) |
+| hard, grid η | 57.56 ± 4.12 | 4.12 ± 0.51 | −0.31 (2 / 7, 0.14) | −0.08 (4 / 5, 0.44) |
+| hard permuted, η = 1 (control) | 57.19 ± 4.21 | 4.07 ± 0.47 | −0.67 (3 / 7, 0.49) | −0.12 (4 / 6, 0.92) |
+
+No gain. Four splits (0, 5, 8, 9) have no score above 0.4 and equal BWGNN (their wins and losses in the table are GPU noise in the last digits). On the six splits with flags the difference at η = 1 is −0.04 AUPRC (3 / 3); the flags are 5.5 to 12.5% correct. Hard against permuted flags: +0.10 AUPRC (8 / 2, p = 0.19). The share of an anomaly's edges with the wrong sign goes from 1.000 on the unsigned graph to 0.944.
+
+**17.5 The η grid as channels of one network** (`run_eta_channels.py`, new; `multi_eta_bank.MultiEtaBank` in mode `concat` with the strengths fixed at 0, 0.25, 0.5, 0.75, 1; all channels concatenated before the output layers, one run, end to end; Reddit and Questions, 10 splits, 3 reruns, 13 minutes of GPU time, peak 0.9 GB; `output/z2/eta_channels/`). Block J of `open-loop-eso/todo_open_loop.md` had this model on the synthetic graph only.
+
+| Method | Reddit AUROC | Reddit AUPRC (Δ vs BWGNN; wins / losses, p) | Questions AUROC | Questions AUPRC (Δ vs BWGNN; wins / losses, p) |
+| --- | --- | --- | --- | --- |
+| BWGNN | 57.87 | 4.20 | 62.11 | 6.96 |
+| ESO-GAD, learned η | 57.89 | 4.25 (+0.05; 5 / 5, 0.85) | 62.60 | 6.82 (−0.14; 5 / 5, 0.85) |
+| ESO-GAD, grid η (five runs, selection) | 57.35 | 4.21 (+0.01; 5 / 5, 0.92) | 61.91 | 6.77 (−0.20; 4 / 6, 0.43) |
+| η channels, soft q | 57.40 | 4.19 (−0.00; 4 / 6, 1.00) | 61.85 | 6.81 (−0.15; 5 / 5, 0.85) |
+| η channels, hard q̂ (q > 0.4) | 56.07 | 4.03 (−0.17; 2 / 8, 0.11) | 63.38 | 7.09 (+0.12; 5 / 5, 0.85) |
+| η channels, logits averaged (one head per η) | 57.82 | 4.28 (+0.08; 5 / 5, 0.85) | 61.65 | 6.54 (−0.43; 3 / 7, 0.28) |
+| control: five channels all at η = 0 | 56.61 | 4.09 (−0.10; 4 / 6, 0.23) | 63.19 | 7.25 (+0.28; 7 / 3, 0.32) |
+| control: η channels, permuted q | 57.20 | 4.15 (−0.05; 4 / 6, 0.38) | 63.21 | 6.88 (−0.08; 4 / 6, 0.77) |
+
+No gain over BWGNN on either graph, and no row differs from its controls: soft-q channels against five η = 0 channels +0.10 AUPRC on Reddit (5 / 5) and −0.43 on Questions (4 / 6); against permuted scores +0.05 and −0.07. The best row on Questions is the control without any signed operator. The output layer does not pick a strength: the share of its weight norm on the five groups of channels stays at 0.197 to 0.207 (0.20 = no preference) for real, hard and permuted scores alike. The channel model matches the grid with selection (−0.01 and +0.05 AUPRC) at about 60% of its time (1.1 s against 1.9 s per split on Reddit, 1.8 s against 3.1 s on Questions). The significant AUROC losses on Reddit (hard q̂ −1.79, five η = 0 channels −1.26, both 2 / 8, p = 0.02) come with the wider layer, not with the signs.
+
+## 18. Attention-style η per edge and per region, η in [0, 2] (Dec 3; design and synthetic check, no real graph yet)
+
+Author's idea: return to ESO-GAD with a learned η, let it range over [0, 2], and make it per edge or per region around the labeled nodes, borrowing GAT's attention. Code: `wsdm-2026/BWGNN_codebase/run_attn_eta.py`.
+
+**Design.** Phase 1 (frozen, cross-fitted q) and the wavelet bank are unchanged. $W_{uv}=1-2\eta_{uv}\hat q_{uv}$ with $\eta_{uv}=2\,\sigma(b+e_{uv})$, $\eta_{uv}=\eta_{vu}$:
+
+- **edge**: $e_{uv}=a^\top\mathrm{LeakyReLU}(P[h_u+h_v,\,|h_u-h_v|])$ on the encoder output $h$. This is GAT's scoring function made symmetric, with a sigmoid in place of the softmax over neighbours: η is a strength, and the normalization is the operator's $D^{-1/2}|W|D^{-1/2}$.
+- **region**: $e_{uv}=(e_u+e_v)/2$, $e_u=\sum_a\alpha_{ua}\delta_a$ over the labeled nodes $a$ within `--hops` (2) of $u$; $\alpha_{u\cdot}$ is a softmax attention of $u$ over these anchors, $\delta_a$ a value computed from the anchor's $h$ and its label. A node without an anchor in reach keeps the global η; an anchor does not attend to itself, so its own label never enters its own η.
+- $a$ and $\delta$ start at zero: every variant starts as the paper's model at η = 0.5.
+- Optional edge loss: Brier loss of $\min(\eta_{uv}\hat q_{uv},1)$ against the Phase 1 target on the pairs with one or two training labels. For one global η its minimiser is the least-squares slope of the target on the score (the edge-level η of `dtu`).
+
+**What carries over from the theory.** $W$ stays symmetric with self-loops at +1, so the spectrum stays in [0, 2] for every $\eta_{uv}\ge0$ (Proposition 1). An edge can turn negative only where $\hat q_{uv}>1/(2\eta_{uv})\ge1/4$: the score bounds what the attention may flip, which is the difference to FAGCN's free signed attention. Limit from Z2: the part of $\eta_{uv}$ that is a function of one endpoint is a reweighting plus a gauge; only the pair-specific part of $e_{uv}$ adds a signature, and with 100 labels the edge loss is driven by the one-label pairs, whose target is a node label.
+
+**Synthetic check** (1,500 nodes, 5 splits, CPU, one run; not a result): the attention moves where the scalar does not (η mean 0.75 to 0.80 at the selected epoch against 0.53 for the global η in [0, 2]). With the edge loss η separates the truly heterophilic edges (0.91 edge, 0.93 region) from the homophilic ones (0.59, 0.68), and with permuted scores the mean η falls to 0.17 to 0.21 (the operator moves towards BWGNN). Detection is inside the noise of five splits: BWGNN 67.98 AUPRC, ESO-GAD 71.60, global η in [0, 2] 71.78, edge attention 69.23, region attention 71.27, with the edge loss 70.79 / 65.78 / 72.23; with permuted scores 64.74 (edge) and 66.13 (region). Every node of the synthetic graph is within two hops of a labeled node, so "region" is not yet tested as a local rule.
+
+**To run on real graphs** (needs a go-ahead): `python run_attn_eta.py --datasets reddit,questions,bitcoin_otc --rerun k`; ten Phase 2 runs per split, an estimated 2 to 4 minutes per graph and rerun. Bitcoin-OTC full is the graph where the scores carry signal (edge AUROC 0.73); on Reddit and Questions they are at chance, so the expected outcome there is η shrinking, not a gain.
+
+**18.1 Edge attention η on Reddit and Questions** (Dec 3; `run_attn_eta.py --methods "edge attention η"`, no edge loss, 10 splits, 3 reruns, 2.4 minutes of GPU time, peak 0.9 GB; `output/z2/attn_eta_edge/`). BWGNN and ESO-GAD are the rows of §17.5 (`--reference ../../output/z2/eta_channels`, same splits, seeds and reruns), not re-run.
+
+| Method | Reddit AUROC | Reddit AUPRC (Δ vs BWGNN; wins / losses, p) | Questions AUROC | Questions AUPRC (Δ vs BWGNN; wins / losses, p) |
+| --- | --- | --- | --- | --- |
+| BWGNN | 57.87 ± 4.16 | 4.20 ± 0.54 | 62.11 ± 4.81 | 6.96 ± 1.24 |
+| ESO-GAD, learned η in [0, 1] | 57.89 ± 4.07 | 4.25 ± 0.68 (+0.05; 5 / 5, 0.85) | 62.60 ± 3.53 | 6.82 ± 0.81 (−0.14; 5 / 5, 0.85) |
+| ESO-GAD, grid η | 57.35 ± 3.88 | 4.21 ± 0.63 (+0.01; 5 / 5, 0.92) | 61.91 ± 3.48 | 6.77 ± 1.24 (−0.20; 4 / 6, 0.43) |
+| edge attention η in [0, 2] | 57.93 ± 4.33 | 4.28 ± 0.70 (+0.08; 6 / 4, 0.92) | 62.60 ± 3.56 | 6.76 ± 0.79 (−0.21; 6 / 4, 1.00) |
+
+Equal to ESO-GAD with the learned η (AUPRC +0.03 on Reddit, 4 / 6; −0.07 on Questions, 4 / 6) and not different from BWGNN. **The attention does not act per edge**: the standard deviation of η over the edges of a graph is 0.00 on Reddit and 0.01 on Questions (largest on a split 0.06), and η is the same on truly heterophilic and homophilic edges (0.63 / 0.63 and 0.46 / 0.46). What it does is move one common value: on Reddit the η at the selected epoch ranges from 0.04 to 2.00 over the splits (mean 0.63), on Questions from 0.35 to 0.50 (mean 0.46). Negative edges: 0.28% on Reddit (4.9% of them truly heterophilic), none on Questions. One Reddit split (5) goes to η = 2.0 at epoch 72 and scores 6.08 AUPRC against 4.30 for BWGNN; one split is not evidence.
+
+**18.2 Reframing the learned η as edge attention: what the theory needs, and novelty** (Dec 3; `run_attn_eta.py --check theory`, CPU, 13 of 13 checks; `--headroom` on Reddit, Questions and Bitcoin-OTC, all labels, seconds; literature by web search, abstracts only).
+
+*Reframing.* Corollaries 3 and 6 already say what η is: the reliability slope of the frozen calibrator, one number for all edges. The attention is the same object made local: $\eta_{uv}=\eta(z_{uv})$ is the reliability slope in the cell of the pair's covariates, $r_{uv}=\eta_{uv}\hat q_{uv}\in[0,2]$ the recalibrated score, $W=1-2r$. The range [0, 2] has a reason in the paper: under the E1 target the score estimates $\frac12q^*+P_{aa}$ (Proposition 2), so the slope is 2 where $P_{aa}=0$.
+
+*Carries over unchanged (checked numerically).* Proposition 1 for every symmetric $\eta_{uv}\ge0$; it fails for GAT's asymmetric scores (operator not symmetric, complex eigenvalues in every random graph). Theorem 1 with $\eta_{uv}\ge\frac12$ on every heterophilic edge. Theorem 2. Theorem 8 (1)–(3) with $b_u$ the local Brier score of $\eta_{uv}\hat q_{uv}$. Theorem 4 (2): non-negative weights, softmax attention included, stay below $J^*_+$.
+
+*New corollaries (exact, checked).* (a) Local Corollary 3: $1-2\eta(z)\hat q$ attains $J^*$ when the reliability is linear in $\hat q$ within each cell; no single η does (loss 14% in a two-cell example with slopes 1.8 and 0.4). (b) Local Corollary 6: Brier(global slope) − Brier(node slopes) $=\sum_uS^{qq}_u(\eta_{\mathrm{LS}}-\eta_u)^2$, so the gain of a local η is the weighted variance of the local slopes. (c) Floor: with $\eta_{uv}\le2$ an edge can turn negative only where $\hat q_{uv}>\frac14$; what remains of the Brier score is $\sum_{\text{heterophilic}}(1-2\hat q)_+^2$.
+
+*Does not carry over; new work.* (1) Theorem 3 needs the operator to be independent of the feature noise (A1); an attention computed from the encoder output that is being filtered violates this. (2) Proposition 3: the attention is trained on the training labels, so a node's label reaches the strength of its own edges through the attention weights. (3) N9 applies to $\eta_{uv}$: the node loss does not identify it (measured in §18.1: spread 0.00 to 0.01), so the edge loss is required, and the attention becomes a second-stage calibrator. (4) Under A1 the features carry pair information only through the two node posteriors, so a feature-only attention is node-driven: a reweighting plus a gauge (Z2). (5) Theorems 5–7: restate in $r$ with $|W|\le3$; routine.
+
+*Oracle headroom with the current scores* (mean over 10 splits; label frequency = 2 × frustration, Theorem 2).
+
+| Graph | least-squares slope | label frequency at η = 0 / global slope / oracle node slopes / free η_uv | spread of node slopes | heterophilic pairs with q̂ ≤ 1/4 |
+| --- | --- | --- | --- | --- |
+| Reddit | 0.27 | 0.106 / 0.106 / 0.069 / 0.047 | 0.41 | 84.1% |
+| Questions | 0.28 | 0.321 / 0.308 / 0.195 / 0.138 | 0.56 | 52.3% |
+| Bitcoin-OTC full | 0.65 | 0.678 / 0.492 / 0.307 / 0.221 | 0.70 | 37.9% |
+
+The best global slope on Reddit and Questions is below ½, so no edge is negative and the label frequency does not move: this is why no global η helped there. Local slopes could lower it by a third or more, but the oracle node slope is close to the node's class, so realizing it is the detection problem itself.
+
+*Novelty.* Not new: signed attention from node features (FAGCN, GGCN, SAGNN, SignGT); supervised homophilic / heterophilic edge prediction followed by attention in GAD (H2-FDetector); calibrating or blocking signed propagation under edge error (Choi et al., IJCAI 2023 and UAI 2025); limits of attention in the contextual SBM (Fountoulakis et al., JMLR 2023); heterophily-based edge weighting before spectral filtering in GAD (HSMAD, ICML 2026, not read). New here: the strength as a local reliability slope with the exact gain identity (b), the bounded signed attention with its floor (c), and Theorem 8 as the reason the edge Brier loss is the right training signal. These are corollaries of Theorems 4 and 8, not a new theorem.
+
+**18.3 Paper updated to the edge-attention strength** (Dec 3; method, theory, proofs and framing; `experiments.tex`, `details.tex` and the tables untouched at the author's request). Changes are listed in `theory-phase1/theory.md` §"Edge-wise strengths". The method, theory and proof sections compile with a stub preamble (the full paper cannot be built on this machine). `run_attn_eta.py`: the slope loss is now the unclipped Brier score of $\eta_{uv}\hat q_{uv}$, as in the paper, and `--check theory` has 16 checks. Open for the author: the experiments still describe the uniform learned η; the figure of the pipeline does not show the attention; the attention reads $H^{(0)}$ (reading the Phase 1 descriptors would make Theorem 3 apply without the caveat); the bib entry `ChoiBlock` needs its author list and venue verified; the main text grew by roughly three quarters of a page.
