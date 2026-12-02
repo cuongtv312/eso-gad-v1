@@ -7,10 +7,10 @@ Quantities built from a second pair $(q',\eta')$ carry a prime.
 
 \subsection{Proof of Proposition~\ref{prop:valid}}
 For the first inequality, by Eq.~\eqref{eq:Wentry},
-$|w_{uv}|=\tilde A_{uv}|1-2\eta\hat q_{uv}|\ge0$, and the self-loop
-contributes $|1-2\eta\hat q_{uu}|=1$ since $\hat q_{uu}=0$. Hence
+$|w_{uv}|=\tilde A_{uv}|1-2\eta_{uv}\hat q_{uv}|\ge0$, and the self-loop
+contributes $|1-2\eta_{uu}\hat q_{uu}|=1$ since $\hat q_{uu}=0$. Hence
 $D_u=\sum_v|w_{uv}|\ge1$ for every $u$, uniformly in
-$(\eta,\hat q)$, so $\Db\succeq\bm I\succ0$ and $\Db{}^{-1/2}$ exists.
+the strengths and in $\hat q$, so $\Db\succeq\bm I\succ0$ and $\Db{}^{-1/2}$ exists.
 
 For the second part, we start by expanding $\bm h^{\!\top}\bm h$ using the symmetry of $\Wb$:
 \begin{align}
@@ -39,7 +39,8 @@ Adding instead of subtracting,
 \label{eq:pf-upper}
 \end{equation}
 so $\lambda_{\max}(\Lb)\le2$.
-No step uses $\eta\le1$, so the statement holds for every $\eta\ge0$.
+No step uses $\eta\le1$, or that the strength is the same on every edge: the argument needs only the symmetry of $\Wb$, which holds for symmetric scores and symmetric strengths, and the unit self-loop.
+The statement therefore holds for all symmetric strengths $\eta_{uv}\ge0$, uniform or edge-wise.
 \hfill$\square$
 
 \subsection{Proof of Theorem~\ref{thm:gauge}}
@@ -56,6 +57,10 @@ Multiplying Eq.~\eqref{eq:pf-gaugeW} by $\bm D^{-1/2}$ on both sides gives $\bm 
 The weights of $\bm W^{(1-\eta)}(\bm t^\star)$ lie in $[0,1]$, and at $\eta=1$ they equal $\tilde A_{uv}$, which is the unsigned operator $\bm L_0$.
 
 For (ii), $\Ys$ is orthogonal, so the two operators are similar and share their spectrum, and $(\Ys\bm M\Ys)^j=\Ys\bm M^j\Ys$ for every $j\ge0$ gives $g(\Ys\bm M\Ys)=\Ys g(\bm M)\Ys$ for every polynomial $g$.
+
+For (iv), with $q=\bm t^\star$ and edge-wise strengths the weight $w_{uv}=\tilde A_{uv}(1-2\eta_{uv}\tstar_{uv})$ equals $1$ on homophilic edges and $1-2\eta_{uv}\le0$ on heterophilic ones, so again $\sigma_{uv}=\sstar_{uv}$ wherever $w_{uv}\neq0$ and $\bm W=\Ys\,|\bm W|\,\Ys$ entrywise.
+The matrices $\bm W$ and $|\bm W|$ have the same degree matrix $\bm D$, hence $\bm L_{\bm\eta}(\bm t^\star)=\Ys\bm L^{+}\Ys$ with $\bm L^{+}=\bm I-\bm D^{-1/2}|\bm W|\bm D^{-1/2}$.
+The spectra coincide as in (ii), and the computation for (iii) below applies with $\bm L^{+}$ in place of $\bm L_{1-\eta}(\bm t^\star)$.
 
 For (iii), $\bm L_{1-\eta}(\bm t^\star)$ is the normalized Laplacian of a graph with non-negative weights and degree matrix $\bm D$, so $\bm L_{1-\eta}(\bm t^\star)\bm D^{1/2}\bm 1=\bm D^{1/2}\bm 1-\bm D^{-1/2}|\bm W|\bm 1=\bm 0$.
 Using $\Ys\ys=\bm 1$,
@@ -176,6 +181,23 @@ Cantelli's inequality gives $\Pr[X\le0]=\Pr[X-m\le-m]\le v/(v+m^2)=1/(1+\mathcal
 By Theorem~\ref{thm:optimal}(i) the optimal weights are proportional to $c_v/\varsigma_v^2$ with $\varsigma_v^2=\sigma^2\bigl(1+(\|\bm\mu\|/\sigma)^2(1-c_v^2)\bigr)$, so $\sigma^2c_v/\varsigma_v^2\to c_v$ uniformly in $v$ as $\|\bm\mu\|/\sigma\to0$.
 With $p(q)=\eta_0q$ we have $c_v=1-2\eta_0\hat q_{uv}$ for $v\neq u$, and $c_u=1=1-2\eta_0\hat q_{uu}$ because $\hat q_{uu}=0$.
 These are the entries of row $u$ of $\bm W^{(\eta_0)}$ by Eq.~\eqref{eq:Wentry}.
+\hfill$\square$
+
+\subsection{Proof of Corollary~\ref{cor:localslope}}
+The proof of Theorem~\ref{thm:optimal} uses Assumption~\ref{ass:reliability} only through $\mathbb E[s_{uv}]=c_v$, $\operatorname{Var}[s_{uv}]=1-c_v^2$ and the independence across $v$, conditionally on the quantities the weights depend on.
+Conditioning on the scores and the covariates, these hold with $c_v=1-2p(q_{uv},\bm\zeta_{uv})$, so the theorem holds as stated.
+
+\noindent\textbf{(i)} As in the proof of Corollary~\ref{cor:slope}, $\sigma^2c_v/\varsigma_v^2\to c_v$ uniformly in $v$, and $c_v=1-2\eta_0(\bm\zeta_{uv})\hat q_{uv}$ for $v\neq u$, $c_u=1$, are the entries of row $u$ of $\Wb$ for the strengths $\eta_{uv}=\eta_0(\bm\zeta_{uv})$ by Eq.~\eqref{eq:Wentry}.
+
+\noindent\textbf{(ii)} By the form of $\mathcal J$ in Theorem~\ref{thm:optimal},
+\[
+\frac{\mathcal J(\bm\vartheta)}{\mathcal J^\star}
+=\frac{\sum_v\vartheta_vc_v}{\bigl(\sum_v\vartheta_v^2\varsigma_v^2\bigr)^{1/2}\bigl(\sum_vc_v^2/\varsigma_v^2\bigr)^{1/2}}
+\;\longrightarrow\;\frac{\langle\bm\vartheta,\bm c\rangle}{\|\bm\vartheta\|_2\,\|\bm c\|_2}
+\]
+as $\|\bm\mu\|/\sigma\to0$, because $\varsigma_v^2/\sigma^2\to1$ uniformly in $v$ and neither $\bm\vartheta$ nor $\bm c$ depends on $\|\bm\mu\|/\sigma$.
+The limit equals one if and only if $\bm\vartheta=\lambda\bm c$ with $\lambda>0$.
+The self-loop has $\vartheta_u=c_u=1$, so $\lambda=1$, and $\vartheta_v=c_v$ for $v\neq u$ reads $\eta\,\hat q_{uv}=\eta_0(\bm\zeta_{uv})\,\hat q_{uv}$.
 \hfill$\square$
 
 \subsection{Proof of Proposition~\ref{prop:e1}}
@@ -393,7 +415,7 @@ Then $\|\bm s\|_2=\sqrt{\tilde d_u}$, and $\bm w\neq\bm 0$ because $W_{uu}=1$.
 \]
 
 \emph{(ii)} The squared distance from $\bm s$ to the line spanned by $\bm w$ is $\|\bm s\|_2^2\sin^2\theta_u$, and it is at most $\|\bm s-\bm w\|_2^2$ because $\bm w$ lies on that line.
-Since $W_{uv}-\sstar_{uv}=(1-2\eta\hat q_{uv})-(1-2\tstar_{uv})=-2(\eta\hat q_{uv}-\tstar_{uv})$, also on the self-loop where both sides vanish, $\|\bm s-\bm w\|_2^2=4\,\tilde d_u\,b^{\eta}_u$.
+Since $W_{uv}-\sstar_{uv}=(1-2\eta_{uv}\hat q_{uv})-(1-2\tstar_{uv})=-2(\eta_{uv}\hat q_{uv}-\tstar_{uv})$, also on the self-loop where both sides vanish, $\|\bm s-\bm w\|_2^2=4\,\tilde d_u\,b^{\eta}_u$.
 With (i), $\tilde d_u-\snr_u^2=\tilde d_u\sin^2\theta_u\le4\,\tilde d_u\,b^{\eta}_u$.
 If $\langle\bm w,\bm s\rangle\le0$, then $\|\bm s-\bm w\|_2^2=\|\bm s\|_2^2-2\langle\bm w,\bm s\rangle+\|\bm w\|_2^2\ge\|\bm s\|_2^2$, i.e., $b^{\eta}_u\ge\tfrac14$.
 Hence $b^{\eta}_u<\tfrac14$ implies $\snr_u>0$, and the lower bound on $\snr_u^2$ gives the one on $\snr_u$.
@@ -402,10 +424,11 @@ Hence $b^{\eta}_u<\tfrac14$ implies $\snr_u>0$, and the lower bound on $\snr_u^2
 On an edge with $W_{uv}\neq0$ and $\sigma_{uv}\neq\sstar_{uv}$ we have $|W_{uv}-\sstar_{uv}|=|W_{uv}|+1$, hence $(W_{uv}-\sstar_{uv})^2\ge4|W_{uv}|$.
 Summing over these edges,
 \[
-\sum_{u,v}|W_{uv}|\,\mathds{1}[\sigma_{uv}\neq\sstar_{uv}]\le\tfrac14\sum_{u,v}(W_{uv}-\sstar_{uv})^2=\sum_{u,v}\bigl(\eta\hat q_{uv}-\tstar_{uv}\bigr)^2=\sum_u\tilde d_u\,b^{\eta}_u ,
+\sum_{u,v}|W_{uv}|\,\mathds{1}[\sigma_{uv}\neq\sstar_{uv}]\le\tfrac14\sum_{u,v}(W_{uv}-\sstar_{uv})^2=\sum_{u,v}\bigl(\eta_{uv}\hat q_{uv}-\tstar_{uv}\bigr)^2=\sum_u\tilde d_u\,b^{\eta}_u ,
 \]
 and the denominator of Eq.~\eqref{eq:frustration} is $\sum_{u,v}|W_{uv}|=\sum_uD_{uu}$.
-At $\eta=0$ every weight is $1$, the wrongly signed edges are the heterophilic ones, and $(0-\tstar_{uv})^2=\tstar_{uv}$, so the inequality holds with equality.
+When all strengths are zero every weight is $1$, the wrongly signed edges are the heterophilic ones, and $(0-\tstar_{uv})^2=\tstar_{uv}$, so the inequality holds with equality.
+No step uses that the strength is the same on every edge.
 \hfill$\square$
 
 \subsection{Proof of Corollary~\ref{cor:breakdown}}
@@ -418,9 +441,40 @@ The unsigned operator has $W_{uv}=1$, which differs from $\sstar_{uv}$ exactly o
 
 \emph{(iii)} $\sum_u\tilde d_u\,b^{\eta}_u=\eta^2\sum_{u,v}\hat q_{uv}^{\,2}-2\eta\sum_{u,v}\hat q_{uv}\tstar_{uv}+H$ is a convex quadratic in $\eta$ with minimizer $\eta_{\mathrm{LS}}$ and minimum $H-\bigl(\sum_{u,v}\hat q_{uv}\tstar_{uv}\bigr)^2/\sum_{u,v}\hat q_{uv}^{\,2}=H\sin^2\!\angle(\hat q,\bm t^\star)$, because $\sum_{u,v}(\tstar_{uv})^2=H$.
 If $\Pr[\tstar_{uv}=1\mid\hat q]=\eta_0\hat q_{uv}$, then $\mathbb E[\eta_{\mathrm{LS}}\mid\hat q]=\eta_0$.
+
+\emph{(iv)} Strengths that are constant on the groups are symmetric, because every group contains an edge together with its reverse.
+For such strengths
+\[
+\sum_u\tilde d_u\,b^{\eta}_u=\sum_{g=1}^{m}\Bigl(\eta_g^2\,S^{qq}_g-2\eta_g\,S^{qt}_g+H_g\Bigr),
+\]
+with $H_g$ the number of heterophilic edges of $\mathcal G_g$; self-loops have $\hat q_{uu}=\tstar_{uu}=0$ and contribute nothing.
+The $g$-th term is a convex quadratic with minimizer $S^{qt}_g/S^{qq}_g$, and at any other value $\eta$ it exceeds its minimum by $S^{qq}_g(\eta-S^{qt}_g/S^{qq}_g)^2$.
+The minimum over uniform strengths is attained at $\eta_{\mathrm{LS}}$ by (iii), where every group is evaluated at the common value $\eta_{\mathrm{LS}}$; summing the excesses gives the stated difference.
+
+\emph{(v)} The sum $\sum_{u,v}(\eta_{uv}\hat q_{uv}-\tstar_{uv})^2$ can be minimized edge by edge, and the symmetry of the strengths is no restriction because $\hat q$ and $\bm t^\star$ are symmetric.
+On a homophilic edge the minimum $0$ is attained at $\eta_{uv}=0$.
+On a heterophilic edge $(\eta_{uv}\hat q_{uv}-1)^2$ is non-increasing in $\eta_{uv}$ up to $1/\hat q_{uv}$ (for every $\eta_{uv}$ if $\hat q_{uv}=0$), so its minimum over $[0,\eta_{\max}]$ is $(1-\eta_{\max}\hat q_{uv})_+^2$.
+Finally $W_{uv}<0$ if and only if $\eta_{uv}\hat q_{uv}>\tfrac12$, which some $\eta_{uv}\le\eta_{\max}$ satisfies if and only if $\hat q_{uv}>1/(2\eta_{\max})$.
+\hfill$\square$
+
+\subsection{Proof of Proposition~\ref{prop:identify}}
+By Eq.~\eqref{eq:betakernel} and Eq.~\eqref{eq:kappa}, $\Wk(\Lb)=\tfrac{P+1}{2}\binom{P}{k}\bm X^{k}(\bm I-\bm X)^{P-k}$ with $\bm X=\Lb/2$.
+The matrices $\bm X$ and $\bm I-\bm X$ commute, so the binomial theorem gives
+\[
+\sum_{k=0}^{P}\binom{P}{k}\bm X^{k}(\bm I-\bm X)^{P-k}=\bigl(\bm X+\bm I-\bm X\bigr)^{P}=\bm I,
+\]
+for every symmetric $\Lb$ and hence for every score vector and all strengths.
+With Eq.~\eqref{eq:channels}, $\sum_k\bm H_k=\tfrac{P+1}{2}\bm H^{(0)}$.
+Let $\bm M$ stack the blocks $\tfrac{2}{P+1}\,g_k^{-1/2}\bm I_{d_h}$, $k=0,\dots,P$, vertically.
+By Eq.~\eqref{eq:gate}, $\bm Z\bm M=\tfrac{2}{P+1}\sum_k\bm H_k=\bm H^{(0)}$.
+A network on $\bm H^{(0)}$ with an affine first layer, $\bm h\mapsto f(\bm h\,\bm\Omega+\bm c)$, is therefore equal to the head $\bm z\mapsto f(\bm z\,\bm M\bm\Omega+\bm c)$ on $\bm Z$, which has an affine first layer as well.
+Thus, for every choice of the strengths, the set of predictions that the encoder, the gate and the head can produce contains those of the feature-only networks, which do not depend on the strengths, and the infimum of $\mathcal L_{\mathrm{BCE}}$ is at most the infimum over feature-only networks.
+If a feature-only network interpolates the labeled nodes, the latter infimum is the least value the loss can take, so the infimum is the same for all strengths.
 \hfill$\square$
 
 \subsection{Numerical checks}\label{app:numerical}
 Every identity and bound of Section~\ref{sec:theory} was checked numerically on random two-class graphs with random score vectors and $\eta\in[0,1.6]$.
 The spectral inclusion of Proposition~\ref{prop:valid} holds for every sampled $\eta$, the identities of Theorems~\ref{thm:gauge}, \ref{thm:freq}, \ref{thm:snr}(a) and~\ref{thm:brier-snr}(i) and the gap formula of Theorem~\ref{thm:optimal}(iii) hold to machine precision, and Proposition~\ref{prop:e1} is reproduced by simulation under uniform and class-dependent labeling.
 No bound was violated; the largest observed ratio between the left and right sides was $0.16$ for Theorem~\ref{thm:stab}, $0.06$ for Theorem~\ref{thm:brier} and $0.06$ for Theorem~\ref{thm:repr}.
+The statements for edge-wise strengths were checked in the same way with random symmetric strengths in $[0,2]$: the reduction of Remark~\ref{rem:reduction}, Proposition~\ref{prop:valid}, Theorems~\ref{thm:gauge}(iv), \ref{thm:freq} and~\ref{thm:brier-snr}, Corollaries~\ref{cor:localslope} and~\ref{cor:breakdown}(iv)--(v), and the kernel identity of Proposition~\ref{prop:identify}.
+With order-dependent strengths $\eta_{uv}\neq\eta_{vu}$, as an attention on the concatenation $[\bm h_u\,\|\,\bm h_v]$ produces, the normalized operator is not symmetric and had complex eigenvalues on every sampled graph.

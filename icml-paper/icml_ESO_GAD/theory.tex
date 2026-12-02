@@ -6,7 +6,7 @@ Section~\ref{sec:theory-spectral} locates the label signal in the spectrum of $\
 Section~\ref{sec:theory-node} analyzes separability at node level and derives the optimal edge weights.
 Section~\ref{sec:theory-supervision} characterizes what the weak edge supervision of Phase~1 identifies.
 Section~\ref{sec:theory-stability} bounds the effect of calibration errors on the operator and on the representation.
-Section~\ref{sec:theory-brier} shows that node separability loses only a second-order term in these errors, the local Brier score, and derives the breakdown points of signing.
+Section~\ref{sec:theory-brier} shows that node separability loses only a second-order term in these errors, the local Brier score, derives the breakdown points of signing, and states what an edge-wise strength gains over a uniform one and why it needs edge-level supervision.
 All proofs are deferred to Appendix~\ref{app:proofs}.
 
 \paragraph{Notation.}
@@ -22,7 +22,19 @@ Finally,
 \label{eq:kappa}
 \end{equation}
 denotes the prefactor of the $k$-th Beta kernel in Eq.~\eqref{eq:betakernel}.
-Unless stated otherwise, the results hold for every $\eta\ge0$, which includes the range $[0,1]$ used by ESO-GAD.
+
+\paragraph{Uniform and edge-wise strengths.}
+We state the results for a uniform strength $\eta\ge0$ and write $\bm L_{\bm\eta}(q)$ when the strengths are edge-wise, i.e., for a symmetric matrix $\bm\eta=[\eta_{uv}]$ with non-negative entries such as the attention of Eq.~\eqref{eq:attention}.
+The two cases are linked by the recalibrated scores $r_{uv}=\eta_{uv}q_{uv}$.
+
+\begin{remark}[Reduction to a uniform strength]\label{rem:reduction}
+Let $\bar\eta>0$ with $\bar\eta\ge\max_{u,v}\eta_{uv}$. Then $r/\bar\eta$ is a score vector and $\bm L_{\bm\eta}(q)=\bm L_{\bar\eta}(r/\bar\eta)$, because both operators have the weights $\tilde A_{uv}(1-2r_{uv})$ by Eq.~\eqref{eq:Wentry}.
+Hence every statement below that holds for every score vector and every uniform strength holds for edge-wise strengths after replacing $(\eta,q)$ by $(\bar\eta,r/\bar\eta)$, and in such a statement the product $\eta\,q_{uv}$ becomes $r_{uv}$.
+This covers Proposition~\ref{prop:valid}, Theorems~\ref{thm:freq}, \ref{thm:snr}(a), \ref{thm:stab}, \ref{thm:brier}, \ref{thm:repr} and~\ref{thm:brier-snr} and Corollary~\ref{cor:energy}.
+Statements about oracle scores, or about the dependence on a single $\eta$, are extended separately where the extension is used.
+\end{remark}
+
+Unless stated otherwise, the results hold for every $\eta\ge0$, which includes the range $[0,\eta_{\max}]$ used by ESO-GAD.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Why Signing Helps: Balance and Label Frequency}\label{sec:theory-spectral}
@@ -37,11 +49,14 @@ Let $q=\bm t^\star$ and $\eta\in[\tfrac12,1]$. Then:
 \smallskip\noindent\textbf{(ii)} $\bm L_\eta(\bm t^\star)$ and $\bm L_{1-\eta}(\bm t^\star)$ have the same spectrum, and $g(\bm L_\eta(\bm t^\star))=\Ys\,g(\bm L_{1-\eta}(\bm t^\star))\,\Ys$ for every polynomial $g$, in particular for every Beta kernel $\Wk$.
 
 \smallskip\noindent\textbf{(iii)} $\bm L_\eta(\bm t^\star)\,\Db{}^{1/2}\ys=\bm 0$.
+
+\smallskip\noindent\textbf{(iv)} More generally, let the strengths be edge-wise with $\eta_{uv}\ge\tfrac12$ on every heterophilic edge. Then $\bm L_{\bm\eta}(\bm t^\star)=\Ys\,\bm L^{+}\,\Ys$, where $\bm L^{+}$ is the normalized Laplacian of the non-negative weights $|W_{uv}|$, the two operators have the same spectrum, and $\bm L_{\bm\eta}(\bm t^\star)\,\bm D^{1/2}\ys=\bm 0$ for the degree matrix $\bm D$ of $\bm L_{\bm\eta}(\bm t^\star)$.
 \end{theorem}
 
 Filtering with the oracle signed operator is therefore the same as flipping the features of one class, filtering on a graph in which every edge is homophilic, and flipping back.
 Signing leaves the spectrum untouched and moves the label signal to frequency zero.
 Pruning also reaches frequency zero, but on a smaller graph; Section~\ref{sec:theory-node} quantifies the difference.
+By part~(iv) the threshold $\tfrac12$ applies edge by edge: an attention may commit differently to different edges without losing the identity, as long as every truly heterophilic edge is flipped or removed.
 Theorem~\ref{thm:gauge} specializes structural balance~\citep{Harary1953} and switching equivalence~\citep{Zaslavsky1982,KunegisSigned} to the $\eta$-family of Eq.~\eqref{eq:weta}.
 It relies on the fact that, for two classes, the product of the true signs along any walk from $u$ to $v$ equals $\bar y_u\bar y_v$.
 With three or more classes the label-induced signs are in general not balanced, and signed message passing is known to update multi-hop neighbors undesirably in that case~\citep{SignNotRemedy}.
@@ -152,6 +167,8 @@ Part~(d) shows that any calibrator that ranks the heterophilic edges of a node a
 Parts (b) and (d) concern one propagation step and part (c) concerns non-negative filters with a linear readout.
 A multi-channel unsigned bank followed by an MLP can combine low-pass and high-pass channels non-linearly, so Theorem~\ref{thm:snr} does not state that an unsigned bank cannot separate the classes.
 It states what a single signed low-pass channel achieves that no unsigned channel does.
+The theorem also requires $\bm G$ to be independent of the noise $\bm\Xi$.
+This holds for strengths that do not depend on $\bm H^{(0)}$, such as a uniform strength or an attention that reads the Phase~1 descriptors $\vz_{uv}$ in place of $\bm u_{uv}$; for the attention of Eq.~\eqref{eq:attention}, which reads $\bm H^{(0)}$, the theorem describes the operator with the strengths held fixed.
 \end{remark}
 
 \begin{remark}[Two pathways]\label{rem:pathways}
@@ -207,6 +224,25 @@ A slope $\eta_0<1$ means that the scores over-predict heterophily, which is the 
 A single scalar repairs a linear miscalibration only; scores that are non-monotone in the true posterior, or wrong on a specific type of edge, are beyond its reach.
 Proposition~\ref{prop:valid} holds for every $\eta\ge0$, so the theory does not require the slope to stay below one.
 
+The limitation is the single scalar.
+The reliability of a frozen score need not be the same on every edge; by Proposition~\ref{prop:e1} below it depends on how often anomalies are linked to each other around the edge.
+Let the reliability therefore depend on the edge also through a pair covariate $\bm\zeta_{uv}=\bm\zeta_{vu}$, such as the pair representation of Eq.~\eqref{eq:attention}.
+
+\begin{corollary}[The attention strength is a local reliability slope]\label{cor:localslope}
+Let Assumption~\ref{ass:reliability} hold with $\Pr[y_u\neq y_v\mid q,\bm\zeta]=p(q_{uv},\bm\zeta_{uv})$, and let the weights depend on the scores and the covariates only. Then Theorem~\ref{thm:optimal} holds with $c_v=1-2p(q_{uv},\bm\zeta_{uv})$. If moreover $p(q,\bm\zeta)=\eta_0(\bm\zeta)\,q$ with $0\le\eta_0(\bm\zeta_{uv})\,\hat q_{uv}\le1$ on every edge, then as $\|\bm\mu\|/\sigma\to0$:
+
+\smallskip\noindent\textbf{(i)} the optimal weights at every node $u$ converge, up to a positive factor, to $\vartheta_v=1-2\eta_0(\bm\zeta_{uv})\,\hat q_{uv}$, the row of $\Wb$ for the edge-wise strengths $\eta_{uv}=\eta_0(\bm\zeta_{uv})$;
+
+\smallskip\noindent\textbf{(ii)} for a uniform strength $\eta$, the ratio $\mathcal J(\bm\vartheta)/\mathcal J^\star$ of the weights $\vartheta_v=1-2\eta\,\hat q_{uv}$ at node $u$ tends to one if and only if $\eta_0(\bm\zeta_{uv})=\eta$ for every neighbor $v\neq u$ with $\hat q_{uv}>0$.
+\end{corollary}
+
+Corollary~\ref{cor:localslope} states what the attention of Eq.~\eqref{eq:attention} is for.
+It is a recalibration of the frozen scores that may differ from edge to edge, and the family of Eq.~\eqref{eq:Wentry} with edge-wise strengths contains the optimal aggregator whenever the reliability is linear in the score within each value of the covariate, which a single strength does only when the slope is the same on all edges of a node.
+Theorem~\ref{thm:optimal}(ii) also separates this strength from standard graph attention.
+The coefficients of GAT~\citep{GAT,GATv2} are non-negative shares of a neighborhood, so however they are trained they are bounded by $\mathcal J^\star_+$ and lose the information of part~(iii).
+Signed attention coefficients~\citep{FAGCN,GGCN} are not subject to this bound, but they are learned from the node loss without a calibrated reference, whereas here an edge can change sign only where the frozen score allows it (Section~\ref{sec:operator}).
+Corollary~\ref{cor:breakdown} quantifies what a local strength gains over the best uniform one, and Proposition~\ref{prop:identify} shows that the node loss alone cannot select it.
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{What Weak Edge Supervision Identifies}\label{sec:theory-supervision}
 
@@ -230,6 +266,9 @@ In particular, if $r_1=r_0$ then $\mathbb E[t_{uv}\mid\bm z]=\iota(\bm z):=\tfra
 
 The singly-labeled target therefore ranks edges by $\iota(\bm z)$, the probability that the edge \emph{touches an anomaly}, and not by heterophily: an edge between two anomalies is homophilic but attains the largest $\iota$.
 When anomalies are rare and camouflaged, $P_{aa}\approx0$ and $\iota\approx q^\star/2$, a rescaled heterophily probability whose scale the calibration strength absorbs (Corollary~\ref{cor:slope}).
+More precisely, under uniform labeling a score that estimates $\iota$ has the reliability slope $q^\star/\iota=2q^\star/(q^\star+2P_{aa})\in[0,2]$, which equals $2$ under pure camouflage and decreases with the share of anomaly--anomaly edges around the edge.
+This is the reason for the range $[0,\eta_{\max}]$ with $\eta_{\max}=2$ in Eq.~\eqref{eq:attention} and, since $P_{aa}$ varies over the graph, for a strength that varies with the edge (Corollary~\ref{cor:localslope}).
+A labeled set that over-represents anomalies inflates the scores and lowers the slope further, as discussed after Corollary~\ref{cor:slope}.
 The modal imputation of Eq.~\eqref{eq:edge-target} is thus exact under pure camouflage and biased where anomalies link to each other.
 
 \begin{corollary}[When the imputation helps]\label{cor:camouflage}
@@ -257,22 +296,25 @@ For a labeled node $u\in\mathcal F_a$ and a neighbor $v$:
 
 Under the label budget of GADBench, the edges of case~(ii) make up a fraction of about $|\mathcal V_L|/n$, below one percent, of the edges of a labeled node, so the scores that enter the node loss are out-of-sample up to that fraction.
 This matters for the calibration strength.
-By Corollary~\ref{cor:slope}, $\eta$ estimates the reliability slope of the scores, and it is fitted on the labeled nodes.
+By Corollaries~\ref{cor:slope} and~\ref{cor:localslope}, the strengths estimate the reliability slope of the scores, and they are fitted on the labeled nodes, through the node loss and through the slope loss of Eq.~\eqref{eq:slopeloss} on the edges of these nodes.
 In-sample scores would be sharper on the labeled nodes than on the test nodes and would bias this estimate, which is the role sample splitting plays in double machine learning~\citep{DML}.
+Two limits should be kept in mind.
+The targets of the slope loss are those of Eq.~\eqref{eq:edge-target}, so on $\mathcal E_1$ it measures the slope against the imputed target and inherits the bias described by Proposition~\ref{prop:e1}; the true indicators enter through $\mathcal E_2$ only.
+And Proposition~\ref{prop:crossfit} concerns the scores, not the strengths: the attention parameters are trained on the labeled nodes like every other weight of Phase~2.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Robustness to Calibration Error}\label{sec:theory-stability}
 
 There are two sources of error in training ESO-GAD.
 The scores of Phase~1 are estimates, so their errors enter $\Lb$.
-Moreover, because $\eta$ is updated at every step, $\Lb$ is a \emph{moving} operator, and training is stable only if the operator is Lipschitz in the quantities that move.
+Moreover, because the strengths are updated at every step, $\Lb$ is a \emph{moving} operator, and training is stable only if the operator is Lipschitz in the quantities that move.
 We measure the discrepancy between two score vectors $q$ and $q'$ locally, through the mean absolute and mean squared errors on the edges of each node,
 \begin{align}
 \bar e_u&=\frac{1}{\tilde d_u}\sum_v\tilde A_{uv}\,|q_{uv}-q'_{uv}|,&\eloc(q,q')&=\max_u\bar e_u,\notag\\
 b_u&=\frac{1}{\tilde d_u}\sum_v\tilde A_{uv}\,(q_{uv}-q'_{uv})^2,&\mathcal B(q,q')&=\sum_ub_u,
 \label{eq:localerrors}
 \end{align}
-and we let $\gamma=\min_uD^{(\eta)}_{uu}(q)/\tilde d_u\in(0,1]$ be the smallest share of a node's edge mass that survives calibration.
+and we let $\gamma=\min\{1,\min_uD^{(\eta)}_{uu}(q)/\tilde d_u\}\in(0,1]$ be the smallest share of a node's edge mass that survives calibration; the cap at one matters only when some recalibrated score exceeds one.
 
 \begin{theorem}[Degree-free stability of the operator]\label{thm:stab}
 Let $\bm L=\bm L_\eta(q)$ and $\bm L'=\bm L_{\eta'}(q')$ with weights $W_{uv}$, $W'_{uv}$, and let
@@ -297,6 +339,8 @@ A direct perturbation argument in terms of $\|q-q'\|_\infty$ yields the constant
 Second, the calibration error enters through the mean error of the worst node rather than through the worst edge.
 Third, the price is $\gamma$, which equals $1$ at $\eta=0$ and for oracle scores at $\eta=1$, satisfies $\gamma\ge1-2\eta\max_{u,v}q_{uv}$ for $\eta<\tfrac12$, and is at least $1/\max_u\tilde d_u$ in the worst case.
 Since the scores are frozen after Phase~1, Theorem~\ref{thm:stab} with $q=q'$ also shows that the operator moves at most linearly, to first order, in the step taken in $\eta$, so no single update can reconfigure the spectrum discontinuously.
+For edge-wise strengths, Remark~\ref{rem:reduction} gives $\delta\le\tfrac2\gamma\,\eloc(r,r')$ with the recalibrated scores $r_{uv}=\eta_{uv}q_{uv}$ and $r'_{uv}=\eta'_{uv}q'_{uv}$.
+An update of the attention therefore enters exactly like a change of the scores, through the mean absolute change of $\eta_{uv}\hat q_{uv}$ over the edges of the worst node, and Theorems~\ref{thm:brier} and~\ref{thm:repr} below hold with $\eta\,\eloc(q,q')$ and $\eta^2\,\mathcal B(q,q')$ replaced by $\eloc(r,r')$ and $\mathcal B(r,r')$.
 
 \begin{theorem}[The Brier score controls the operator]\label{thm:brier}
 For a common $\eta$ and with $\delta$ as in Theorem~\ref{thm:stab},
@@ -347,21 +391,21 @@ The exact identities of Theorems~\ref{thm:freq} and~\ref{thm:snr} are the quanti
 The bounds of Section~\ref{sec:theory-stability} are Lipschitz statements: the operator and the representation move at most linearly in the local calibration error.
 For the quantity that decides detection, the node factor $\snr_u$ of Theorem~\ref{thm:snr}, more is true.
 It depends on the calibration error only through its square, and this holds for every calibrator, without Assumption~\ref{ass:reliability}.
-For a strength $\eta\ge0$, let
+For strengths $\eta_{uv}\ge0$, uniform or edge-wise, let
 \begin{equation}
-b^{\eta}_u=\frac{1}{\tilde d_u}\sum_v\tilde A_{uv}\bigl(\eta\,\hat q_{uv}-\tstar_{uv}\bigr)^2
+b^{\eta}_u=\frac{1}{\tilde d_u}\sum_v\tilde A_{uv}\bigl(\eta_{uv}\,\hat q_{uv}-\tstar_{uv}\bigr)^2
 \label{eq:localbrier}
 \end{equation}
-be the local Brier score at node $u$ of the recalibrated scores $\eta\hat q$ against the true edge semantics, i.e., $b_u$ of Eq.~\eqref{eq:localerrors} for the pair $(\eta\hat q,\bm t^\star)$.
+be the local Brier score at node $u$ of the recalibrated scores $\eta_{uv}\hat q_{uv}$ against the true edge semantics, i.e., $b_u$ of Eq.~\eqref{eq:localerrors} for the pair $(\bm\eta\odot\hat q,\bm t^\star)$.
 
 \begin{theorem}[The Brier score controls separability]\label{thm:brier-snr}
-Let $\hat q$ be any score vector, $\eta\ge0$, and let $\snr_u$ be the node factor of one propagation step $\bm G=\Db{}^{-1}\Wb$ with the weights of Eq.~\eqref{eq:Wentry}. For every graph, every labeling and every node $u$:
+Let $\hat q$ be any score vector, let the strengths $\eta_{uv}=\eta_{vu}\ge0$ be uniform or edge-wise, and let $\snr_u$ be the node factor of one propagation step $\bm G=\Db{}^{-1}\Wb$ with the weights of Eq.~\eqref{eq:Wentry}. For every graph, every labeling and every node $u$:
 
 \smallskip\noindent\textbf{(i)} $\snr_u=\sqrt{\tilde d_u}\,\cos\theta_u$, where $\theta_u$ is the angle between the weights $(W_{uv})_v$ and the true signs $(\sstar_{uv})_v$ of the edges of $u$.
 
 \smallskip\noindent\textbf{(ii)} $\snr_u^2\ge\tilde d_u\,(1-4\,b^{\eta}_u)$, and if $b^{\eta}_u<\tfrac14$ then $\snr_u\ge\sqrt{\tilde d_u\,(1-4\,b^{\eta}_u)}>0$.
 
-\smallskip\noindent\textbf{(iii)} $\rho_\eta(\hat q)\le2\sum_u\tilde d_u\,b^{\eta}_u\big/\sum_uD_{uu}$, with equality at $\eta=0$.
+\smallskip\noindent\textbf{(iii)} $\rho_\eta(\hat q)\le2\sum_u\tilde d_u\,b^{\eta}_u\big/\sum_uD_{uu}$, with equality when all strengths are zero.
 \end{theorem}
 
 Oracle signing attains $\snr_u=\sqrt{\tilde d_u}$ (Theorem~\ref{thm:snr}(b)), so part~(ii) states that the share of the squared node factor lost to an imperfect calibrator, $1-\snr_u^2/\tilde d_u=\sin^2\theta_u$, is at most four times the local Brier score.
@@ -371,10 +415,11 @@ This is the mechanism that Neyman orthogonality provides in double machine learn
 Under Assumption~\ref{ass:features}, part~(ii) and Theorem~\ref{thm:snr}(a) bound the error probability of the one-step readout at $u$ by $\Gt\bigl(\sqrt{\tilde d_u(1-4b^{\eta}_u)}\,\|\bm\mu\|/\sigma\bigr)$ whenever $b^{\eta}_u<\tfrac14$.
 The bound is tight to first order: for the unsigned operator, $\eta=0$ and $b^{0}_u=\tilde h_u$, it reads $1-4\tilde h_u$ against the exact value $(1-2\tilde h_u)^2$.
 Part~(iii) is the spectral counterpart and ties Theorem~\ref{thm:freq} to the Phase~1 loss: the label frequency is at most twice the edge-averaged Brier score of the recalibrated scores, divided by the retained edge mass.
-If $\Pr[\tstar_{uv}=1\mid\hat q]=p(\hat q_{uv})$, as in Assumption~\ref{ass:reliability}, then $\mathbb E[(\eta\hat q_{uv}-\tstar_{uv})^2\mid\hat q]=(\eta\hat q_{uv}-p(\hat q_{uv}))^2+p(\hat q_{uv})(1-p(\hat q_{uv}))$, so the expected local Brier score splits into a recalibration error, which $\eta$ can remove, and the remaining uncertainty of the edge semantics, which only a sharper calibrator can.
+If $\Pr[\tstar_{uv}=1\mid\hat q]=p(\hat q_{uv})$, as in Assumption~\ref{ass:reliability}, then $\mathbb E[(\eta\hat q_{uv}-\tstar_{uv})^2\mid\hat q]=(\eta\hat q_{uv}-p(\hat q_{uv}))^2+p(\hat q_{uv})(1-p(\hat q_{uv}))$, so the expected local Brier score splits into a recalibration error, which the strengths can remove, and the remaining uncertainty of the edge semantics, which only a sharper calibrator can.
 Together with Theorem~\ref{thm:brier}, this makes the Brier term of Eq.~\eqref{eq:LossEC} the quantity that controls both the distance to the oracle operator and the separability that the operator delivers.
+The slope loss of Eq.~\eqref{eq:slopeloss} is the same quantity for the strengths, evaluated on the supervised edges.
 
-\begin{corollary}[Breakdown points and the best strength]\label{cor:breakdown}
+\begin{corollary}[Breakdown points and the best strengths]\label{cor:breakdown}
 \noindent\textbf{(i)} A node with $\tilde h_u>\tfrac12$, which the unsigned operator places on the wrong side, is placed on the correct side whenever $b^{\eta}_u<\tfrac14$. For every node, $|\snr_u|$ is at least its unsigned value $|1-2\tilde h_u|\sqrt{\tilde d_u}$ whenever $b^{\eta}_u\le\tilde h_u(1-\tilde h_u)$.
 
 \smallskip\noindent\textbf{(ii)} Let the weights be hard signs, $W_{uv}\in\{-1,+1\}$ with $W_{uu}=1$, of which a share $\epsilon_u$ among the edges of $u$ and a share $\epsilon$ among all edges differ from $\sstar_{uv}$. Then $\snr_u=(1-2\epsilon_u)\sqrt{\tilde d_u}$ and the label frequency is $2\epsilon$. The unsigned operator is the case $\epsilon_u=\tilde h_u$, so hard signing lowers the label frequency if and only if its error rate $\epsilon$ is below the edge heterophily ratio $H/M$ of Corollary~\ref{cor:lift}.
@@ -384,6 +429,13 @@ Together with Theorem~\ref{thm:brier}, this makes the Brier term of Eq.~\eqref{e
 \eta_{\mathrm{LS}}=\frac{\sum_{u,v}\hat q_{uv}\,\tstar_{uv}}{\sum_{u,v}\hat q_{uv}^{\,2}},
 \]
 where it equals $H\sin^2\!\angle(\hat q,\bm t^\star)$, against $H$ at $\eta=0$.
+
+\smallskip\noindent\textbf{(iv)} Let the ordered edges be partitioned into groups $\mathcal G_1,\dots,\mathcal G_m$, each of which contains $(v,u)$ whenever it contains $(u,v)$, and let $S^{qq}_g=\sum_{(u,v)\in\mathcal G_g}\hat q_{uv}^{\,2}>0$ and $S^{qt}_g=\sum_{(u,v)\in\mathcal G_g}\hat q_{uv}\,\tstar_{uv}$. Among the strengths that are constant on every group, $\sum_u\tilde d_u\,b^{\eta}_u$ is minimized at the group slopes $\eta_g=S^{qt}_g/S^{qq}_g$, and its minimum lies below the minimum over uniform strengths by exactly
+\[
+\sum_{g=1}^{m}S^{qq}_g\,\bigl(\eta_{\mathrm{LS}}-\eta_g\bigr)^2 .
+\]
+
+\smallskip\noindent\textbf{(v)} Over all strengths with $0\le\eta_{uv}\le\eta_{\max}$, the minimum of $\sum_u\tilde d_u\,b^{\eta}_u$ is $\sum_{\mathrm{het}}(1-\eta_{\max}\hat q_{uv})_+^2$, the sum running over the heterophilic ordered edges. A heterophilic edge receives a negative weight for some admissible strength if and only if $\hat q_{uv}>1/(2\eta_{\max})$.
 \end{corollary}
 
 Part~(i) is the node-level breakdown point: signing repairs a camouflaged node as long as the calibrator's local Brier score stays below $\tfrac14$. This is the level of the uninformative prediction $\eta\hat q\equiv\tfrac12$, at which every neighbor receives weight zero and the node is left with its own features ($\snr_u=1$), so the threshold cannot be improved.
@@ -391,3 +443,23 @@ Part~(ii) expresses the global breakdown point through the heterophily of the gr
 Soft signs relax it, because an uncertain edge receives a weight near zero instead of a wrong sign.
 Part~(iii) extends Corollary~\ref{cor:slope} beyond linear reliability curves: for an arbitrary calibrator, the single strength with the best guarantee is the least-squares slope of the true indicators on the scores, which coincides with $\eta_0$ in expectation when $p(q)=\eta_0q$ and can be estimated in Phase~1 from the cross-fitted scores of the doubly-labeled edges.
 It also shows that every score vector with $\sum_{u,v}\hat q_{uv}\tstar_{uv}>0$ admits a strength at which the total local Brier score is strictly below that of the unsigned operator.
+Part~(iv) prices the attention.
+What group-wise strengths gain over the best uniform one is the variance of the group slopes around the global slope, weighted by the squared scores: nothing when the scores are equally reliable everywhere, and the more the larger the heterogeneity that Proposition~\ref{prop:e1} predicts.
+The groups are arbitrary symmetric sets of edges, for example the level sets of a discretized attention.
+Part~(v) is the limit of what any strength can repair once the scores are frozen: only the heterophilic edges that the calibrator scores below $1/\eta_{\max}$ contribute, and those scored below $1/(2\eta_{\max})$, i.e., below $\tfrac14$ for $\eta_{\max}=2$, keep the wrong sign whatever the attention does.
+Beyond this point only a sharper calibrator helps.
+
+The last result explains why the strengths need the edge-level supervision of Eq.~\eqref{eq:slopeloss}.
+
+\begin{proposition}[The node loss does not identify the strengths]\label{prop:identify}
+For every score vector and all strengths, uniform or edge-wise,
+\[
+\sum_{k=0}^{P}\Wk(\Lb)=\frac{P+1}{2}\,\bm I .
+\]
+Consequently, for every gate with positive entries there is a matrix $\bm M$ that depends on the gate only with $\bm Z\bm M=\bm H^{(0)}$, and every network on $\bm H^{(0)}$ whose first layer is affine is reproduced by a classification head on $\bm Z$, whatever the strengths.
+In particular, the infimum of $\mathcal L_{\mathrm{BCE}}$ over the encoder, the gate and the head is, for every choice of the strengths, at most its infimum over feature-only networks, and it is the same for all strengths whenever a feature-only network interpolates the labeled nodes.
+\end{proposition}
+
+With one hundred labeled nodes a feature-only network of the width used here typically interpolates.
+The node loss can then move the strengths along the optimization path, but it does not single out a value, for a uniform strength as little as for an attention.
+The slope loss supplies the missing criterion, and by Theorem~\ref{thm:brier-snr} it is the criterion that matters for separability.

@@ -6,7 +6,7 @@ Built upon this motivation, our proposed ESO-GAD introduces the local semantics 
 In the edge-calibrated phase, we form an edge descriptor from the features of the two endpoints and train a lightweight classifier.
 The resulting classifier predicts the heterophily probability of an edge $(u,v)$, which is the probability that $u$ and $v$ carry different labels.
 In the learning phase, the predicted probabilities are then mapped to soft edge signs, which turn the input graph into a weighted signed graph and induce a signed normalized Laplacian $\bm{L}_{\eta}$.
-To control the effect of the edge estimator's bias, a learnable calibration strength $\eta$ is introduced to $\bm{L}_{\eta}$ .
+To control the effect of the edge estimator's bias, a learnable calibration strength $\eta_{uv}$ is introduced to $\bm{L}_{\eta}$ for every edge, computed by a symmetric attention over the representations of its two endpoints.
 We then construct a localized Beta-wavelet filter bank on $\bm{L}_{\eta}$, whose band-pass channels now separate the low- and high-frequency components of the signed spectrum. 
 The channel responses are then aggregated through a learnable simplex gate and used to learn the target labels.
 \begin{figure*}[ht]

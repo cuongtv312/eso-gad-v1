@@ -315,6 +315,28 @@ Corollary 6: (i) a node with $h_u>\frac12$ is repaired whenever $b^\eta_u<\frac1
 - Under the paper's E1 target an anomaly–anomaly edge with score near 1 contributes about 1 to the sum at $\eta=1$, so the theorem also prices the bias of Proposition 2.
 - Scope: one propagation step, like Theorem 3(a), (b) and (d).
 
+## Edge-wise strengths: the learned $\eta$ as an edge attention (Dec 3)
+
+The paper's method section now defines a strength per edge, $\eta_{uv}=\eta_{\max}\,\mathrm{sigmoid}(b+a^\top\mathrm{LeakyReLU}(P\,[h_u+h_v\,\Vert\,|h_u-h_v|]))$ with $\eta_{\max}=2$ (symmetric, a sigmoid in place of GAT's softmax, started at the uniform value $\frac12$), and adds the slope loss $\mathcal L_{\mathrm{slope}}$: the Brier score of $\eta_{uv}\hat q_{uv}$ against the Phase 1 targets on $\mathcal E_1\cup\mathcal E_2$. A uniform strength is the special case $a=0$. The experiments section still reports the uniform, learned $\eta$; the author updates it later. Prototype: `wsdm-2026/BWGNN_codebase/run_attn_eta.py` (branch `Z2`); first runs in `z2/todo_z2.md` §18.
+
+What changed in `theory.tex` and `proof.tex`, with the check of each statement in `run_attn_eta.py --check theory` (16 of 16, CPU, seconds):
+
+| Paper statement | Claim | Proof | Check |
+| --- | --- | --- | --- |
+| Remark `rem:reduction` | $L_{\boldsymbol\eta}(q)=L_{\bar\eta}(r/\bar\eta)$ with $r_{uv}=\eta_{uv}q_{uv}$, $\bar\eta\ge\max\eta_{uv}$: every statement for all scores and all uniform strengths transfers (Prop 1, Thm 2, 3(a), 5, 6, 7, 8, Cor 2) | one line | reduction; Prop 1, Thm 2, Thm 8 with random symmetric strengths in $[0,2]$ |
+| Prop 1, restated | all symmetric $\eta_{uv}\ge0$; an order-dependent (GAT-style) strength breaks it | proof needs only symmetry and the unit self-loop | spectrum in $[0,2]$; asymmetric strengths give complex eigenvalues on every graph |
+| Thm 1 (iv) `thm:gauge` | oracle scores and $\eta_{uv}\ge\frac12$ on every heterophilic edge: $L=YL^+Y$, label signal in the kernel | added | residual $10^{-15}$; fails at $\eta_{uv}=\frac14$ |
+| Cor `cor:localslope` (new) | reliability $p(q,\zeta)=\eta_0(\zeta)q$: the optimal weights are $1-2\eta_0(\zeta_{uv})\hat q_{uv}$ in the low-signal limit; a uniform strength attains $\mathcal J^\star$ at $u$ iff the slope is the same on all its edges with $\hat q>0$ | added | two cells, slopes 1.8 and 0.4: cell-wise strength attains $\mathcal J^\star$, best uniform loses 14% |
+| Text after `cor:localslope` | Thm 4 (ii) bounds every non-negative (softmax) attention by $\mathcal J^\star_+$ | Thm 4 | checked |
+| Section 5.3, text | under uniform labeling a score that estimates $\iota$ has slope $q^\star/\iota=2q^\star/(q^\star+2P_{aa})\in[0,2]$: the reason for $\eta_{\max}=2$ and for a slope that varies over the graph | from Prop 2 | none (algebra) |
+| Thm 8, restated | $b^\eta_u$ with $\eta_{uv}\hat q_{uv}$ | unchanged argument | checked with recalibrated scores up to 2 |
+| Cor 6 (iv) `cor:breakdown` | strengths constant on symmetric groups of edges: minimum below the best uniform one by exactly $\sum_gS^{qq}_g(\eta_{\mathrm{LS}}-\eta_g)^2$ | added | node groups and a symmetric partition, gap $10^{-14}$ |
+| Cor 6 (v) | over $0\le\eta_{uv}\le\eta_{\max}$ the minimum is $\sum_{\mathrm{het}}(1-\eta_{\max}\hat q_{uv})_+^2$; a heterophilic edge can turn negative iff $\hat q_{uv}>1/(2\eta_{\max})$ | added | exact |
+| Prop `prop:identify` (new; N9 of the table below) | $\sum_k\mathcal W_k(L_\eta)=\frac{P+1}2I$ for all strengths, so the head recovers $H^{(0)}$ and the node loss has the same infimum for every strength once a feature-only network interpolates | added | kernel sum is a multiple of $I$ (constant $P+1$ with the code's coefficients, which omit the factor $\frac12$) |
+| Thm 5, text | $\delta\le\frac2\gamma\,\varepsilon_{\mathrm{loc}}(r,r')$ for edge-wise strengths; $\gamma$ is now capped at 1 (it could exceed 1 when a recalibrated score exceeds 1, which the proof of Thm 6 did not allow) | by the reduction | not separately |
+
+Limits stated in the paper: Theorem 3 needs the operator independent of the feature noise, so with an attention that reads $H^{(0)}$ it describes the operator with the strengths held fixed (Remark `rem:scope`); on $\mathcal E_1$ the slope loss measures the slope against the imputed target and inherits the bias of Prop 2; Prop 3 covers the scores, not the strengths. Not yet restated for edge-wise strengths: Cor 1 (lift), Thm 3 (d), Cor 5.
+
 ## What the TKDE theory plan adds (Nov 19)
 
 `tkde-extend/theory.md` lists five results, T1 to T5. Assessed against Section 5 as it stood:
