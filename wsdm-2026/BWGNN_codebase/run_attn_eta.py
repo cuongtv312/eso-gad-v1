@@ -125,7 +125,8 @@ def supervised_pairs(graph, labels, train_mask):
     return idx, target
 
 
-def fit(graph_dev, labels_dev, masks, q, seed, device, mode, lambda_e=0.0, eta_max=2.0, eta_lr=None, hops=2, truth=None, cfg=None):
+def fit(graph_dev, labels_dev, masks, q, seed, device, mode, lambda_e=0.0, eta_max=2.0, eta_lr=None, hops=2, truth=None, cfg=None,
+        eta_init=0.5, att_dim=16):
     """The GADBench loop of main_gadbench.train_node_model with the attention eta and the optional edge loss."""
     cfg = cfg or mg.default_config()
     train_mask, val_mask, test_mask = (m.to(device) for m in masks)
@@ -135,7 +136,7 @@ def fit(graph_dev, labels_dev, masks, q, seed, device, mode, lambda_e=0.0, eta_m
         anchors = train_mask.nonzero(as_tuple=True)[0]
         kw = {'anchors': anchors, 'anchor_labels': labels_dev[anchors], 'reach': anchors_in_reach(graph_dev, anchors, hops)}
     gadbench.set_seed(seed)
-    model = AttnEta(feat.shape[1], cfg.hid_dim, graph_dev, q, mode=mode, eta_init=0.5, eta_max=eta_max, d=cfg.order, **kw).to(device)
+    model = AttnEta(feat.shape[1], cfg.hid_dim, graph_dev, q, mode=mode, eta_init=eta_init, eta_max=eta_max, d=cfg.order, att_dim=att_dim, **kw).to(device)
     eta_ids = {id(p) for p in model.eta_params()}
     opt = torch.optim.Adam([{'params': [p for p in model.parameters() if id(p) not in eta_ids], 'lr': cfg.lr},
                             {'params': model.eta_params(), 'lr': cfg.lr if eta_lr is None else eta_lr}])
