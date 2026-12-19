@@ -166,6 +166,8 @@ def run(args):
                 t0 = time.time()
                 q, _, _ = mg.calibrate(graph, labels.cpu(), masks[0].cpu(), eso_cfg, seed, device, known)
                 phase1 = time.time() - t0
+                if device.type == 'cuda':
+                    torch.cuda.empty_cache()      # DGL allocates outside PyTorch's cache: release what Phase 1 left (T-Finance)
             for method in todo:
                 t0 = time.time()
                 if method == 'edgewise':

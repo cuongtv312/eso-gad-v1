@@ -15,7 +15,7 @@ from dgl.data.utils import load_graphs
 
 from dataset import GADBENCH_DATASETS_DIR
 
-RATED = ('bitcoin_otc', 'bitcoin_otc_clean')
+RATED = ('bitcoin_otc', 'bitcoin_otc_clean', 'bitcoin_alpha', 'bitcoin_alpha_clean')
 
 
 def stored_graph(name):

@@ -14,7 +14,8 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 GADBENCH_DATASETS_DIR = os.environ.get(
     'ESOGAD_DATA_DIR', os.path.normpath(os.path.join(_HERE, '..', 'GADBench-master', 'datasets')))
 GADBENCH_DATASETS = ('reddit', 'weibo', 'tolokers', 'questions', 'amazon', 'yelp', 'tfinance', 'elliptic',
-                     'bitcoin_otc', 'bitcoin_otc_clean')     # the last two are built by prepare_bitcoin_otc.py
+                     'bitcoin_otc', 'bitcoin_otc_clean', 'bitcoin_alpha', 'bitcoin_alpha_clean',   # built by prepare_bitcoin_otc.py
+                     'minesweeper', 'genius', 'penn94', 'twitch_gamers')   # built by prepare_hetero_graphs.py (standard splits)
 
 # BWGNN's own files (one-hot T-Finance labels, T-Social), used only by the
 # original BWGNN options below.

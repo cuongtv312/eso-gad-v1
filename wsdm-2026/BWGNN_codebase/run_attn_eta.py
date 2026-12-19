@@ -37,6 +37,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 import gadbench
 import main_gadbench as mg
@@ -44,6 +45,8 @@ from ec_sbwgnn import EC_SBWGNN, build_signed_normalized_weight
 from run_esogad_c import _paired, load
 
 MODES = ('global', 'edge', 'region')
+EDGE_CHUNK = 1000000              # the edge scoring runs in chunks of this many edges, recomputed in the backward pass,
+CHUNK_ABOVE = 20000000            # on graphs with more edges than this (T-Finance: 42.5M; all at once it needs about 50 GB)
 NAN = float('nan')
 
 
@@ -67,6 +70,7 @@ class AttnEta(EC_SBWGNN):
                  anchors=None, anchor_labels=None, reach=None):
         super().__init__(in_feats, h_feats, 2, graph, q, d=d, eta_init=eta_init, learn_eta=True, eta_max=eta_max)
         self.mode, self.att_dim = mode, att_dim
+        self.edge_chunk, self.chunk_above = EDGE_CHUNK, CHUNK_ABOVE
         src, dst = graph.edges()
         self.register_buffer('src', src)
         self.register_buffer('dst', dst)
@@ -87,12 +91,24 @@ class AttnEta(EC_SBWGNN):
     def eta_params(self):
         return [self.eta_raw] + ([self.cls] if self.mode == 'region' else [])
 
+    def edge_score(self, h, src, dst):
+        hu, hv = h[src], h[dst]
+        return self.vec(F.leaky_relu(self.att(torch.cat([hu + hv, (hu - hv).abs()], dim=-1)), 0.2)).squeeze(-1)
+
     def edge_eta(self, h):
         if self.mode == 'global':
             return self.eta_max * torch.sigmoid(self.eta_raw)
         if self.mode == 'edge':
-            hu, hv = h[self.src], h[self.dst]
-            e = self.vec(F.leaky_relu(self.att(torch.cat([hu + hv, (hu - hv).abs()], dim=-1)), 0.2)).squeeze(-1)
+            n = self.src.numel()
+            if n <= self.chunk_above:
+                e = self.edge_score(h, self.src, self.dst)
+            else:                                                 # same values; memory of one chunk at a time
+                parts = []
+                for i in range(0, n, self.edge_chunk):
+                    s, d = self.src[i:i + self.edge_chunk], self.dst[i:i + self.edge_chunk]
+                    parts.append(checkpoint(self.edge_score, h, s, d) if torch.is_grad_enabled() and h.requires_grad
+                                 else self.edge_score(h, s, d))
+                e = torch.cat(parts)
             return self.eta_max * torch.sigmoid(self.eta_raw + e)
         k = self.key(h)
         score = (k @ k[self.anchors].t()) / math.sqrt(self.att_dim)
