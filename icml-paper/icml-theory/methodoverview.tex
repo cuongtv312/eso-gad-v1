@@ -1,0 +1,13 @@
+The standard Beta-wavelet bank built on the unsigned Laplacian captures the anomaly signal by detecting the right-shift of the spectral energy \citep{BWGNN}.
+However, every observed edge is treated as homophilous and therefore smooths the signal propagation.
+Built upon this motivation, our proposed ESO-GAD introduces the local semantics of the edges into the Beta-wavelet filter by using a signed spectral operator (Fig.~\ref{fig:framework}).
+In the edge-calibrated phase, we form an edge descriptor from the features of the two endpoints and train a lightweight classifier that predicts the heterophily probability of an edge $(u,v)$, which is the probability that $u$ and $v$ carry different labels.
+In the learning phase, the predicted probabilities are mapped to soft edge signs, which turn the input graph into a weighted signed graph and induce a signed normalized Laplacian $\bm{L}_{\eta}$.
+To control the effect of the edge estimator's bias, a learnable calibration strength $\eta_{uv}$ is introduced to $\bm{L}_{\eta}$ for every edge.
+We then construct a localized Beta-wavelet filter bank on $\bm{L}_{\eta}$, whose channel responses are aggregated through a learnable simplex gate and used to learn the target labels.
+Each design choice below is stated together with the property that fixes it; the analysis of the resulting operator is given in Section~\ref{sec:theory}.
+\begin{figure*}[ht]
+\centerline{\includegraphics[width=0.72\linewidth]{images/pipeline3.png}}
+\caption{Overview of our proposed ESO-GAD with two main phases. The edge calibration phase trains an estimator parameterized by $\phi$ with K-fold cross-fitting to predict the heterophily score $\hat{q}_{uv}$. The second phase constructs a signed spectral operator on the calibrated signed weights and learns to predict the anomaly nodes, with a KL-regularized aggregator.}
+\label{fig:framework}
+\end{figure*}

@@ -1,0 +1,115 @@
+\subsection{Calibrated Signed Operator}\label{sec:operator}
+The signed operator is designed based on the assumption that the edge semantic can be represented under a signed, continuous value rather than a binary decision.
+Given the predicted heterophily score $\hat{q}_{uv}$ in Phase 1, the soft sign of an edge is $\hat{s}_{uv} = 1 - 2 \hat{q}_{uv}\in[-1,1]$.
+Due to the lack of node labels in semi-supervised settings, $\hat s_{uv}$ is only a noisy estimate of the true sign, and we therefore introduce a \emph{calibration strength} for every edge that weights the signed correction on the self-looped adjacency matrix $\tilde{\bm A}$.
+
+\begin{definition}[Calibrated signed operator]\label{def:operator}
+Let the frozen scores be symmetric with $\hat q_{uv}=\hat q_{vu}\in[0,1]$ and $\hat q_{uu}= 0$, and let the strengths $\eta_{uv}=\eta_{vu}\in[0,\eta_{\max}]$ be symmetric, collected in $\bm\eta=[\eta_{uv}]$.
+The calibrated signed operator is the Laplacian $\Lb$ with
+\begin{align}
+W^{(\eta)}_{uv} &= \tilde A_{uv}\,\bigl(1-2\,\eta_{uv}\,\hat q_{uv}\bigr),\label{eq:Wentry}\\
+D^{(\eta)}_{uu}&=\textstyle\sum_v \bigl|W^{(\eta)}_{uv}\bigr|,\label{eq:degreelaplacian}\\
+\Lb &= \bm{I}-\Db{}^{-1/2}\,\Wb\,\Db{}^{-1/2},\label{eq:laplacian}
+\end{align}
+and $r_{uv}=\eta_{uv}\hat q_{uv}$ is the \emph{recalibrated score} of the edge.
+A \emph{uniform} strength is the case $\eta_{uv}\equiv\eta$.
+\end{definition}
+
+We keep the superscript $\eta$ for the dependence on the strengths.
+The signed weights break the usual degree normalization due to the possible negative values, so Eq.~\eqref{eq:degreelaplacian} normalizes by the absolute degree \citep{KunegisSigned}.
+It is required that every kernel of the filter bank is valid for any $\Lb$ constructed from the learned $\hat{q}_{uv}$ and any strengths that training may produce, which is established by Proposition~\ref{prop:valid}.
+
+\begin{proposition}[Spectral validity]\label{prop:valid}
+Let $\tilde{\bm A}=\bm A+\bm I$ and let the scores be symmetric with $\hat q_{uu}=0$. For every such $\hat q\in[0,1]^{|\mathcal E|}$ and all symmetric strengths $\eta_{uv}=\eta_{vu}\ge0$, in particular for every uniform strength $\eta\ge0$ and for the attention of Eq.~\eqref{eq:attention}, the following conditions hold
+\[
+\Db\succeq \bm I \succ 0
+\qquad\text{and}\qquad
+\lambda_i\in[0,2],
+\]
+where $\lambda_i$ is an eigenvalue of $\Lb$.
+\end{proposition}
+
+Proposition~\ref{prop:valid} fixes four choices of Definition~\ref{def:operator}.
+The self-loop with $\hat q_{uu}=0$ keeps every degree at least one, so no node degenerates when its recalibrated scores approach $\tfrac12$.
+The normalization uses the absolute degree.
+The strengths are symmetric, since an order-dependent pair of endpoints, as in GAT, gives a non-symmetric operator.
+Finally, no upper limit on the strength is needed, so $\eta_{\max}=2$ is admissible and the Beta kernels are valid at every training step.
+
+The strength also controls where signs flip.
+Since $W^{(\eta)}_{uv}<0$ if and only if $r_{uv}>\tfrac12$, an edge is exactly pruned when $r_{uv}=\tfrac12$, and no edge can change sign unless $\hat q_{uv}>1/(2\eta_{\max})$.
+The frozen score thus bounds what the strength can do, $W^{(\eta)}_{uv}\in[1-2\eta_{\max}\hat q_{uv},\,1]$: the strength decides how far the model commits to an estimated probability, but it cannot sign an edge that the calibrator considers homophilic.
+With $\eta\equiv0$ the operator is the unsigned Laplacian of BWGNN, so ESO-GAD extends BWGNN along the operator axis and keeps it as a member of the family.
+The quadratic form of $\Lb$ decomposes edge-wise as
+\begin{equation}
+\bm{h}^{\!\top}\Lb\bm{h}
+=\tfrac12\sum_{u,v}\bigl|W^{(\eta)}_{uv}\bigr|
+\Bigl(\tfrac{h_u}{\sqrt{D^{(\eta)}_{uu}}}-\sgn\!\bigl(W^{(\eta)}_{uv}\bigr)\tfrac{h_v}{\sqrt{D^{(\eta)}_{vv}}}\Bigr)^{\!2},
+\label{eq:quadform}
+\end{equation}
+which smooths across positively signed edges and enforces contrast across negatively signed ones.
+Heterophilic edges from the calibration phase are retained with reversed semantics rather than discarded as in pruning approaches \citep{GHRN, CARE-GNN} or attenuated as in reweighting approaches \citep{SEC-GFD}.
+Why the estimated semantics should enter as signs is answered by Theorems~\ref{thm:snr} and~\ref{thm:optimal}.
+
+\subsection{Edge-wise Calibration Strength}\label{sec:strength}
+A single strength assumes that the scores are equally reliable on every edge.
+We let the strength depend on the edge through an attention over the two endpoint representations.
+With $\bm h_u$ the row of the encoder output $\bm H^{(0)}$ defined below, we form the symmetric pair representation $\bm u_{uv}=\bigl[\,\bm h_u+\bm h_v\;\|\;|\bm h_u-\bm h_v|\,\bigr]$ and set
+\begin{equation}
+\eta_{uv}=\eta_{\max}\,\mathrm{sigmoid}\bigl(b+\bm a^{\top}\mathrm{LeakyReLU}(\bm P\,\bm u_{uv})\bigr),
+\label{eq:attention}
+\end{equation}
+with trainable $\bm P\in\mathbb R^{d_a\times2d_h}$, $\bm a\in\mathbb R^{d_a}$ and $b\in\mathbb R$, and $\eta_{\max}=2$.
+Eq.~\eqref{eq:attention} uses the scoring function of graph attention \citep{GAT,GATv2} with three changes that the signed operator requires.
+First, the pair representation is symmetric, so that $\eta_{uv}=\eta_{vu}$ and $\bm W^{(\eta)}$ stays symmetric.
+Second, the score passes through a sigmoid instead of a softmax over the neighbors: $\eta_{uv}$ is a strength and not a share of the neighborhood.
+Third, the attention does not choose the sign of an edge freely, as the signed coefficients of FAGCN do \citep{FAGCN}; it scales the correction proposed by the frozen calibrator, within the bound stated above.
+We initialize $\bm a=\bm 0$ and $b$ such that $\eta_{uv}=\tfrac12$, so training starts from the uniform operator at the boundary of the reweighting regime, and the uniform strength is the special case $\bm a\equiv\bm 0$.
+The quantity the attention should learn is the \emph{local reliability slope} of the frozen scores (Corollaries~\ref{cor:slope} and~\ref{cor:localslope}, Appendix~\ref{app:node}).
+
+\subsection{Filter Bank, Gate and Objective}\label{sec:bank}
+Following BWGNN~\citep{BWGNN}, the $k$-th channel applies the Beta-wavelet kernel to $\Lb$, with the spectrum mapped from $[0,2]$ to the Beta support $[0,1]$ as:
+\begin{equation}
+\Wk(\Lb)
+=\frac{1}{2\,\mathrm B(k{+}1,\,P{-}k{+}1)}
+\Bigl(\tfrac{\Lb}{2}\Bigr)^{\!k}
+\Bigl(\bm I-\tfrac{\Lb}{2}\Bigr)^{\!P-k},
+\label{eq:betakernel}
+\end{equation}
+for $k=0,\dots,P$, where $\mathrm B(\cdot,\cdot)$ is the Beta function and $P$ is the wavelet order.
+The channels $k=0$ and $k=P$ are the low-pass filter and the high-pass filter, respectively.
+A MLP network with parameters $\psi$ maps the input features into the initial hidden representation $\bm H^{(0)}= \text{MLP}_\psi(\bm X)$, every channel is computed as $\bm H_k=\Wk(\Lb)\,\bm H^{(0)}$, and the channel outputs are combined by a learnable simplex gate $\bm{g}=\mathrm{softmax}(\bm{a})$:
+\begin{equation}
+\bm{Z}=\big\Vert_{k=0}^{P}\sqrt{g_k}\,\bm{H}_k,\qquad \hat{\bm{y}}= \text{MLP}_\omega(\bm{Z}).
+\label{eq:gate}
+\end{equation}
+Given the available labels $\bm{y}^L$ and the predicted output $\hat{\bm{y}}^L$, the whole module is trained with
+\begin{equation}
+\mathcal{L}
+=\mathcal{L}_{\mathrm{BCE}}(\bm{y}^L,\hat{\bm{y}}^L)
++\alpha\, D_{\mathrm{KL}}\!\bigl(\bm{g}\,\Vert\,\bm{g}_0\bigr)
++\beta\,\mathcal{L}_{\mathrm{slope}},
+\label{eq:loss}
+\end{equation}
+where $\bm{g}_0$ is the uniform prior and $\alpha$, $\beta$ are weighting coefficients.
+The KL term prevents the collapse of the gate when the signal is not informative at the start of the training phase, and the last term supervises the strengths at edge level.
+
+\begin{definition}[Local Brier score]\label{def:brier}
+For strengths $\eta_{uv}\ge0$, uniform or edge-wise, the local Brier score at node $u$ of the recalibrated scores against the true edge semantics is
+\begin{equation}
+b^{\eta}_u=\frac{1}{\tilde d_u}\sum_v\tilde A_{uv}\bigl(\eta_{uv}\,\hat q_{uv}-\tstar_{uv}\bigr)^2 .
+\label{eq:localbrier}
+\end{equation}
+\end{definition}
+
+\noindent The slope loss is its empirical version on the supervised edges, with the targets of Eq.~\eqref{eq:edge-target} in place of the true indicators:
+\begin{equation}
+\mathcal{L}_{\mathrm{slope}}=\frac{1}{|\mathcal E_1\cup\mathcal E_2|}\sum_{(u,v)\in\mathcal E_1\cup\mathcal E_2}\bigl(\eta_{uv}\,\hat q_{uv}-t_{uv}\bigr)^2 .
+\label{eq:slopeloss}
+\end{equation}
+It is needed because of a \emph{partition of unity}: $\sum_{k=0}^{P}\Wk(\Lb)=\tfrac{P+1}{2}\,\bm I$ for every score vector and all strengths, so a feature-only network is reproduced by a head on $\bm Z$ whatever the strengths, and the node loss alone does not determine them (Proposition~\ref{prop:identify}, Appendix~\ref{app:strengths}).
+With $\beta=0$ the strengths are trained by the node loss only.
+The square-root weighting in Eq.~\eqref{eq:gate} yields $\|\bm Z\|_F^2=\sum_k g_k\|\bm H_k\|_F^2$, a convex combination of the band energies, so the gate reallocates energy across bands without rescaling the representation and does not enter the stability constants (Appendix~\ref{app:stability}).
+
+The first phase costs $O(m\,d_e)$ per fold, with $m=|\mathcal E|$ and edge-descriptor dimension $d_e$.
+Each epoch of the second phase costs $O\bigl((P+d_a)\,m\,d_h+P^{2}n\,d_h\bigr)$ with the hidden width $d_h$ and the attention width $d_a$; with a uniform strength the cost matches the standard Beta-wavelet bank~\citep{BWGNN}.
+The pseudocode, the kernel expansion and the details of the complexity are given in Appendix~\ref{app:algorithm}.

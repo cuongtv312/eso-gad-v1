@@ -1,0 +1,7 @@
+\section{Conclusion}
+In this paper, we study the role of edge heterophily in carrying local information for GAD.
+Motivated by this view, we propose ESO-GAD, which trains an edge calibrator to estimate heterophily probabilities and encodes them into a signed normalized Laplacian $\bm{L}_\eta$ with an edge-wise calibration strength, on which a Beta-wavelet filter bank and a KL-anchored simplex gate predict anomaly labels.
+We show that correct signs are a change of gauge to a homophilic graph, that soft signs are the optimal edge weights under uncertain edge semantics, and that an imperfect calibrator costs at most four times its local Brier score in separability.
+The calibrator is frozen before node-level training by design: its errors enter the node-level criterion only at second order, which makes a cross-fitted first stage adequate.
+% [EXPERIMENTS] Restore with Section 6: "Under the GADBench protocol, ESO-GAD ..."
+Alternative spectral backbones instead of the Beta-wavelet filter are promising combinations with our proposed signed operator.

@@ -12,6 +12,31 @@ Nov 14, 2026 · the theory is in the paper (Section 5 and Appendix A); this file
 - **Code folder replaced on Nov 17.** `src-code/` is gone; `src/` is a fresh clone of the GitHub repository. `theory_check.py` and the Nov 14 code changes were restored from the session transcript and committed on branch `icml2027` as `85e68f9` (not pushed).
 - **Workspace moved on Nov 19.** The source is now `wsdm-2026/BWGNN_codebase/` (read `src/` as that folder), the data is in `wsdm-2026/GADBench-master/datasets/`, the environment is `gcnenv`. **`theory_check.py` and the `runs/` folders did not come along**, so the script was **rewritten on Nov 19** from the statements of the paper (`wsdm-2026/BWGNN_codebase/theory_check.py`, 41 checks with those of Theorem 8; `diagnostics.py` holds the real-graph quantities). Its full run has not been done on this machine yet: the 27 checks, the ratios and the calibrator numbers below are from the earlier machine. The oracle facts for Amazon and YelpChi (first table of "Real graphs") were recomputed from the graph files here and agree to every digit. The code behind the WSDM tables was found in `wsdm-2026/GADBench-master/`; its cross-fitting rule is the one Section 4.1 describes. Details in `experiment.md`, "Workspace on this machine".
 
+## The theory version of the paper (Dec 19)
+
+`icml-paper/icml-theory/` is the paper restructured after `icml_ESO_GAD/outline_8page.md.pdf`; `icml_ESO_GAD/` is unchanged and this file keeps its numbering. Section 6 (experiments) is left out of that version, and every sentence that reports an experiment is commented out with the marker `[EXPERIMENTS]`.
+
+| Theory version | This file / `icml_ESO_GAD` | Where |
+| --- | --- | --- |
+| Proposition 1 | Proposition 1 | Section 4.2 (with Definition 1, the operator) |
+| Theorem 1 | Theorem 1 (i)–(iii) | Section 5.1 |
+| Theorem 2 | Theorem 3 (a)–(b) | Section 5.1 |
+| Theorem 3 | Theorem 4 (i)–(iii) | Section 5.2 |
+| Theorem 4 | Theorem 8 (i)–(ii) | Section 5.3 (Definition 2, the local Brier score, is in Section 4.4) |
+| Corollary 1 | the breakdown corollary (i)–(ii) | Section 5.3 |
+| Appendix C.1 | Theorem 2, the lift and energy corollaries, Theorem 1 (iv), Theorem 8 (iii) | spectral view |
+| Appendix C.2 | Theorem 3 (c)–(d), Remarks 2–3, Theorem 4 (iv), the two slope corollaries | node-level extensions |
+| Appendix C.3 | Proposition 2, the camouflage corollary, Proposition 3 | weak edge supervision |
+| Appendix C.4 | Theorems 5–7, Lemma 2 (the misaligned-nodes corollary is dropped) | stability |
+| Appendix C.5 | the breakdown corollary (iii)–(v), the identification proposition | strengths |
+| Appendix F | – | the controlled graph: pilot numbers of `toy_experiment_plan.md` §9 and the predictions P1–P5 for the benchmarks |
+
+- **Corollary 1 (ii) is worded more narrowly than in the outline.** The outline's "hard signs help only if their error rate is below H/M" is a statement about the label frequency; at node level the condition is $\epsilon_u<\tilde h_u$. On the controlled graph hard signs with 30% independent errors (label frequency 0.6 against 0.108 unsigned) still raise AUROC from 69.6 to 85.7.
+- **Scope of Assumption 2.** Section 5.2 states that for scores determined by the two endpoint features the theorem describes the operator with the scores held fixed; Appendix F shows that such scores give no gain on the controlled graph.
+- **Appendix F is a pilot.** Three draws, simulated scores, one graph size. It is to be replaced by the runs of `toy_experiment_plan.md` (T0–T6, S1, S2); the per-graph predictions use only the Phase 1 quality measured here (Reddit, Questions, Tolokers, Weibo) and mark Amazon, YelpChi and T-Finance as to be measured.
+- **Length.** Not compiled with the ICML style (packages missing here). A stand-in build (article class, ICML text block, Computer Modern) puts the main text without experiments at about 7.6 pages against a budget of about 6.0; Times is narrower, so the excess is roughly 0.8 to 1 page, mostly in Section 4.1 and Section 5.
+- **The ratios of the numerical checks** in Appendix C.6 are those of the rewritten `theory_check.py` (run of Dec 19, 41 of 41 pass): 0.22 and 0.96 for the two bounds of the stability theorem, 0.08 and 0.02 for the two that follow.
+
 ## What the theory says
 
 The WSDM theory proved that the signed operator is well defined and stable. Reviewer 3 (and Reviewer 2, indirectly) asked the question it does not answer: *why should signing improve anomaly separability?*

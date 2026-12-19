@@ -1,0 +1,54 @@
+\section{Algorithm, Kernel Expansion and Complexity}\label{app:algorithm}
+The pseudocode of ESO-GAD is presented in Algorithm~\ref{alg:ecsbwgnn}.
+The weights of Eq.~\eqref{eq:Wentry} have the matrix form
+\begin{equation}
+    \bm{W}^{(\eta)} \;=\; \tilde{\bm{A}}\odot\bigl[(\bm{1}\bm{1}^{\!\top}-\bm\eta)
+    + \bm\eta\odot\hat{\bm{S}}\bigr],
+    \label{eq:weta}
+\end{equation}
+where $\hat{\bm S}=\bm{1}\bm{1}^{\!\top}-2\hat{\bm Q}$ is the soft sign matrix induced by the frozen probabilities $\hat{\bm Q}=[\hat q_{uv}]$.
+
+\begin{algorithm}[h]
+\caption{ESO-GAD training}
+\label{alg:ecsbwgnn}
+\begin{algorithmic}[1]
+\REQUIRE Graph $G$, labeled set $\mathcal{V}_L$ with labels $y_L$, wavelet order $P$, predicted score matrix $\hat{\bm Q}=[\hat q_{uv}]$
+%\STATE Initialize $\eta$, gate logits $a$, encoder paramters $\theta$, and classifier parameters $\omega$
+\FOR{epochs=$1,\dots$}
+  \STATE $\bm H^{(0)} \gets \text{MLP}_\psi(X)$
+  \STATE $\eta_{uv} \gets$ edge-attention strength of Eq.~\eqref{eq:attention} from $\bm H^{(0)}$
+  \STATE $\hat s_{uv} \gets 1-2\hat{q}_{uv}$
+  \STATE Compute $W^{(\eta)}$ and $D^{(\eta)}$ using Eqs.~\eqref{eq:Wentry} and~\eqref{eq:degreelaplacian}
+  \STATE $L_\eta \gets I - D^{(\eta)-1/2}W^{(\eta)}D^{(\eta)-1/2}$
+  \FOR{$k=0,\dots,P$}
+    \STATE $\bm H_k \gets \Wk(\Lb)\,\bm H^{(0)}$
+  \ENDFOR
+  \STATE $\bm{g} \gets \mathrm{softmax}(\bm{a})$; $\bm Z \gets \big\Vert_{k=0}^{P}\sqrt{g_k}\,\bm{H}_k$
+  \STATE $\hat{\bm{y}} \gets \text{MLP}_\omega(Z)$
+  \STATE $\mathcal L \gets \mathcal{L}_{\mathrm{BCE}}(\bm{y}^L,\hat{\bm{y}}^L) +\alpha\, D_{\mathrm{KL}}\!\bigl(\bm{g}\,\Vert\,\bm{g}_0\bigr)+\beta\,\mathcal{L}_{\mathrm{slope}}$ with Eq.~\eqref{eq:slopeloss}
+  \STATE Update $\psi$, $\omega$, the gate logits and the attention parameters $(\bm P,\bm a,b)$ on $\mathcal L$
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Kernel expansion.}
+In implementation, the product form in Eq.~\eqref{eq:betakernel} is not computed directly.
+Instead, each kernel is pre-expanded into monomials of $\Lb$ with fixed coefficients $\theta^{(k)}_j$,
+\begin{equation}
+\Wk(\Lb)=\sum_{j=0}^{P}\theta^{(k)}_j\,\Lb^{\,j},
+\label{eq:monomial}
+\end{equation}
+and every channel $\bm H_k=\Wk(\Lb)\,\bm H^{(0)}$, $k=0,\dots,P$, is computed using these coefficients.
+Because the strengths are trained jointly with the filters, Eq.~\eqref{eq:attention}, Eq.~\eqref{eq:Wentry} and Eq.~\eqref{eq:laplacian} are re-evaluated at every forward pass, which makes the filter bank a moving operator, and only at convergence is there one fixed $\Lb$ per dataset.
+An update of the attention changes the underlying operator on every edge at once.
+The anchored gate of Eq.~\eqref{eq:gate} and the KL term of Eq.~\eqref{eq:loss} stabilize training under this moving operator, and the gate acts as an adaptive frequency response for the readout procedure: the learned $\bm{g}$ decides which signed-spectral bands carry anomaly evidence on a given dataset, replacing the standard Beta-wavelet's fixed concatenation.
+
+\paragraph{Complexity.}
+The runtime complexity of ESO-GAD combines two phases.
+In the first phase, with $n=|\mathcal V|$, $m=|\mathcal E|$ and edge-descriptor dimension $d_e$, the training cost for each fold is approximately $O(m\,d_e)$, which is linear in the number of edges.
+In Phase~2, each forward pass evaluates the attention of Eq.~\eqref{eq:attention} in $O(m\,d_h\,d_a)$ time, rebuilds $\bm W^{(\eta)}$ and
+$\bm D^{(\eta)}$ from the frozen $\hat{\bm Q}$ in $O(m)$ time and shares the powers $\bm L_\eta^{\,j}\bm H^{(0)}$ across all $P{+}1$ channels via Eq.~\eqref{eq:monomial}.
+This results in a per-epoch cost of
+$O\bigl((P+d_a)\,m\,d_h+P^{2}n\,d_h\bigr)$ with the hidden width $d_h$ of both $\psi$ and $\omega$ and the attention width $d_a$.
+With a uniform strength the cost matches the standard Beta-wavelet bank~\citep{BWGNN}; the attention adds one pass over the edges, of the order of the propagation itself when $d_a$ is comparable to $P$.
+The coefficients $\theta^{(k)}_j$ are constants that do not depend on the strengths; what changes with them is the operator, which is rebuilt at every step, whereas the unsigned bank builds its operator once.

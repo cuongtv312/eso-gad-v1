@@ -1,0 +1,23 @@
+\noindent \textbf{Graph Anomaly Detection.}
+Let $\mathcal{G}=(\mathcal{V},\mathcal{E},\boldsymbol{X})$ denote an undirected attributed graph, where $\mathcal{V}$ is the set of $n$ nodes, $\mathcal{E}$ is the set of unweighted edges, and each node $v$ has a $d$-dimensional feature vector $\vx_v\in\mathbb{R}^d$, collected in $\boldsymbol{X}\in\mathbb{R}^{n\times d}$.
+Let $\boldsymbol{A}$ be the adjacency matrix, $\boldsymbol{D}$ the corresponding diagonal degree matrix, and $\mathcal{N}_{v}$ the neighborhood of node $v$.
+We formulate the GAD task as a semi-supervised binary classification problem, where anomalous and normal nodes are assigned labels $1$ and $0$, respectively.
+For an edge $(u, v) \in \mathcal{E}$, we define the edge semantic as heterophily if $y_u \neq y_v$ and homophily if $y_u = y_v$.
+Let $\mathcal{V}_L$ denote the labeled node set with labels $\boldsymbol{y}^{L}$, and $\mathcal{V}_U=\mathcal{V}\setminus\mathcal{V}_L$ the unlabeled set.
+Given $\mathcal{G}$ and $\boldsymbol{y}^{L}$, the objective is to learn an anomaly scoring function that assigns each node $v\in\mathcal{V}_U$ an anomaly score $\hat{y}_v\in[0,1]$.
+
+\noindent \textbf{Graph Spectral Filtering.}
+The symmetric normalized Laplacian $\tilde{\boldsymbol{L}} =\boldsymbol{I}-\boldsymbol{D}^{-1/2}\boldsymbol{A}\boldsymbol{D}^{-1/2}$ admits the eigendecomposition $\tilde{\boldsymbol{L}} =\boldsymbol{U}\boldsymbol{\Lambda}\boldsymbol{U}^{\top}$, where $\boldsymbol{U}$ is the graph Fourier basis and $\boldsymbol{\Lambda}=\operatorname{diag}(\lambda_1,\ldots,\lambda_n)$ contains the graph frequencies, with $0=\lambda_1\leq\cdots\leq\lambda_n\leq 2$.
+A spectral filter $g(\cdot)$ operates on each frequency component of an input graph signal $\boldsymbol{X}$, and recent spectral GNNs \citep{BernNet, ChebNet2} avoid the eigendecomposition with a finite-order polynomial of the Laplacian:
+\begin{equation}
+\boldsymbol{\hat X}
+=\boldsymbol{U}g(\boldsymbol{\Lambda})\boldsymbol{U}^{\top}\boldsymbol{X}
+\;\approx\;\sum_{j=0}^{P}\theta_j\,\tilde{\boldsymbol{L}}^{\,j}\boldsymbol{X}.
+\end{equation}
+
+\noindent \textbf{Notation for the analysis.}
+Let $\tilde{\bm A}=\bm A+\bm I$ be the adjacency matrix with self-loops and $\tilde d_u=\sum_v\tilde A_{uv}$.
+We write the labels in signed form, $\bar y_u=2y_u-1\in\{-1,+1\}$, with $\ys$ the signed label vector and $\Ys=\operatorname{diag}(\ys)$.
+The true heterophily indicator of an edge is $\tstar_{uv}=\mathds{1}[y_u\neq y_v]$, collected in $\bm t^\star$, and its true sign is $\sstar_{uv}=\bar y_u\bar y_v=1-2\tstar_{uv}$, with $\sstar_{uu}=1$.
+Sums over $(u,v)$ run over ordered pairs with $\tilde A_{uv}=1$, self-loops included.
+The local heterophily of a node is $\tilde h_u=\tilde d_u^{-1}\sum_v\tilde A_{uv}\tstar_{uv}$.

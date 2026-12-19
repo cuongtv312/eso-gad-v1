@@ -1,0 +1,24 @@
+\section{Notation and Reduction to a Uniform Strength}\label{app:notation}
+We use the notation of Sections~\ref{sec:prelim} and~\ref{sec:theory}.
+A \emph{score vector} $q\in[0,1]^{|\mathcal E|}$ is any symmetric assignment of scores to the edges with $q_{uu}=0$.
+We write $\bm L_\eta(q)$ for the Laplacian of Eq.~\eqref{eq:laplacian} built from $q$ and $\eta$, $W_{uv}$ and $D_{uu}$ for the entries of the corresponding $\Wb$ and $\Db$, and $\sigma_{uv}=\sgn(W_{uv})$.
+We write $\tilde h_a$, $\tilde h_n$ for the averages of the local heterophily $\tilde h_u$ over anomalous and normal nodes.
+Finally,
+\begin{equation}
+\kappa_k=\frac{1}{2\,\mathrm B(k{+}1,\,P{-}k{+}1)}=\frac{P{+}1}{2}\binom{P}{k}
+\label{eq:kappa}
+\end{equation}
+denotes the prefactor of the $k$-th Beta kernel in Eq.~\eqref{eq:betakernel}.
+
+\paragraph{Uniform and edge-wise strengths.}
+We state the results for a uniform strength $\eta\ge0$ and write $\bm L_{\bm\eta}(q)$ when the strengths are edge-wise, i.e., for a symmetric matrix $\bm\eta=[\eta_{uv}]$ with non-negative entries such as the attention of Eq.~\eqref{eq:attention}.
+The two cases are linked by the recalibrated scores $r_{uv}=\eta_{uv}q_{uv}$.
+
+\begin{remark}[Reduction to a uniform strength]\label{rem:reduction}
+Let $\bar\eta>0$ with $\bar\eta\ge\max_{u,v}\eta_{uv}$. Then $r/\bar\eta$ is a score vector and $\bm L_{\bm\eta}(q)=\bm L_{\bar\eta}(r/\bar\eta)$, because both operators have the weights $\tilde A_{uv}(1-2r_{uv})$ by Eq.~\eqref{eq:Wentry}.
+Hence every statement below that holds for every score vector and every uniform strength holds for edge-wise strengths after replacing $(\eta,q)$ by $(\bar\eta,r/\bar\eta)$, and in such a statement the product $\eta\,q_{uv}$ becomes $r_{uv}$.
+This covers Proposition~\ref{prop:valid}, Theorems~\ref{thm:snr}(a), \ref{thm:brier-snr}, \ref{thm:freq}, \ref{thm:stab}, \ref{thm:brier} and~\ref{thm:repr}, Corollary~\ref{cor:energy} and Proposition~\ref{prop:brier-freq}.
+Statements about oracle scores, or about the dependence on a single $\eta$, are extended separately where the extension is used.
+\end{remark}
+
+Unless stated otherwise, the results hold for every $\eta\ge0$, which includes the range $[0,\eta_{\max}]$ used by ESO-GAD.

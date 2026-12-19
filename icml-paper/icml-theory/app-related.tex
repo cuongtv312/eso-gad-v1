@@ -1,0 +1,18 @@
+\section{Extended Related Work}\label{app:related}
+\noindent \textbf{Spatial GNNs for GAD.}
+Spatial methods typically detect anomalies by aggregating and transforming information from local neighborhoods.
+To overcome the smoothing effects in spatial filters, most methods focus on improving neighbor selection and
+aggregation under fraud camouflage and graph heterophily.
+For example, CARE-GNN \citep{CARE-GNN} employs reinforcement learning to adaptively select informative neighbors and suppress potentially irrelevant messages.
+PC-GNN \citep{PCGNN} further addresses fraud camouflage and severe class imbalance through label-balanced node sampling and selective neighborhood aggregation.
+Additionally, GAGA~\citep{GAGA} improves anomaly detection on low-homophily graphs by organizing neighboring nodes into label-aware groups and encoding their group-level interactions.
+In contrast, ConsisGAD~\citep{ConsisGAD} focuses on limited supervision by combining pseudo-label generation with consistency regularization.
+
+\noindent \textbf{Spectral GNNs.}
+Early approaches typically adopt basic linear filters, such as GCN~\citep{GCN}, which is a first-order approximation of ChebyNet with low-pass behavior.
+Several later approaches employ polynomial parameterizations to construct more flexible spectral responses.
+Jacobi \citep{JacobiConv} and BernNet \citep{BernNet} construct adaptive filters using Jacobi and Bernstein polynomial bases to adapt the filter response to different spectral regions.
+Another line of research develops graph-wavelet-based models which jointly capture spatial locality and frequency information for GAD tasks.
+Building upon multi-frequency spectral modeling, recent detectors further diversify filter
+designs, such as hybrid spectral filters~\citep{SEC-GFD}, trainable dynamic wavelets~\citep{DSGAD} and Chi-Square wavelet filters~\citep{ChiGAD}.
+Despite their different bases and parameterizations, these methods learn a frequency response over a given graph operator, whereas ESO-GAD changes the operator on which the response is defined.

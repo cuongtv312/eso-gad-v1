@@ -1,0 +1,16 @@
+\noindent \textbf{Spectral GNNs for GAD.}
+Spectral GNNs interpret node features as graph signals and process them through frequency-domain operations~\citep{xu2020graph}.
+AMNet~\citep{AMNet} learns separate low- and high-frequency filters based on Bernstein polynomials, and BWGNN \citep{BWGNN} identifies a spectral right-shift phenomenon associated with anomalous nodes and constructs a Beta-wavelet filter bank to capture anomaly-related information across multiple frequency bands.
+GHRN~\citep{GHRN} exploits the relationship between graph heterophily and high-frequency signals and suppresses potentially harmful inter-class connections, and recent detectors further diversify filter designs~\citep{SEC-GFD,DSGAD,ChiGAD}.
+Despite their different bases and parameterizations, these methods mainly focus on learning a suitable frequency response over a given unsigned graph operator.
+Spatial detectors and further spectral models are discussed in Appendix~\ref{app:related}.
+
+\noindent \textbf{Signed Operators and Edge Heterophily.}
+Classical spectral analysis of signed graphs shows that edges carrying negative weights yield a signed Laplacian that is positive semi-definite with valid spectrum~\citep{KunegisSigned}, which MSGNN~\citep{MSGNN} extends to directed signed graphs.
+In the heterophilic setting, FAGCN~\citep{FAGCN} learns signed attention coefficients to mix low- and high-frequency signals, GGCN~\citep{GGCN} learns signed edge weights from node features, and H\textsuperscript{2}-FDetector~\citep{H2-FDetector} propagates opposite-sign messages along predicted heterophilic connections.
+Signed propagation is known to be sensitive to errors in the edge signs, which has motivated calibrating or blocking uncertain edges~\citep{ChoiBlock}, and GREET~\citep{GREET} explicitly discriminates homophilic from heterophilic edges to guide representation learning instead of pruning them.
+
+\noindent \textbf{Graph Attention.}
+GAT~\citep{GAT} and GATv2~\citep{GATv2} weight the neighbors of a node by coefficients that are normalized with a softmax and are therefore non-negative.
+In the contextual stochastic block model, such attention separates intra-class from inter-class edges only when the node features are sufficiently informative~\citep{GATRetrospective}.
+The calibration strength of ESO-GAD borrows the scoring function of graph attention but differs in its role: it is symmetric, it is a strength rather than a share of the neighborhood, and it scales a cross-fitted edge score inside a signed Laplacian instead of choosing edge weights or signs freely.

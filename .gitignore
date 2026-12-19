@@ -17,6 +17,7 @@
 
 /icml-paper/*
 !/icml-paper/icml_ESO_GAD/
+!/icml-paper/icml-theory/
 
 /wsdm-2026/*
 !/wsdm-2026/BWGNN_codebase/
@@ -25,6 +26,7 @@
 
 # LaTeX build products
 /icml-paper/icml_ESO_GAD/main.pdf
+/icml-paper/icml-theory/main.pdf
 *.aux
 *.bbl
 *.blg

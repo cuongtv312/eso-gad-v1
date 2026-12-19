@@ -1,0 +1,136 @@
+\section{Proofs of the Main-Text Results}\label{app:proofs}
+\allowdisplaybreaks
+We use the notation of Sections~\ref{sec:prelim} and~\ref{sec:theory} and of Appendix~\ref{app:notation}.
+For a fixed pair $(q,\eta)$ we abbreviate $w_{uv}=W^{(\eta)}_{uv}$, $\sigma_{uv}=\sgn(w_{uv})$, $D_u=D^{(\eta)}_{uu}$ and $\bm N=\Db{}^{-1/2}\Wb\Db{}^{-1/2}$, so that $\Lb=\bm I-\bm N$.
+For a vector $\bm h$ we write $\bm f=\Db{}^{-1/2}\bm h$, i.e., $f_u=h_u/\sqrt{D_u}$.
+Quantities built from a second pair $(q',\eta')$ carry a prime.
+
+\subsection{Proof of Proposition~\ref{prop:valid}}
+For the first inequality, by Eq.~\eqref{eq:Wentry},
+$|w_{uv}|=\tilde A_{uv}|1-2\eta_{uv}\hat q_{uv}|\ge0$, and the self-loop
+contributes $|1-2\eta_{uu}\hat q_{uu}|=1$ since $\hat q_{uu}=0$. Hence
+$D_u=\sum_v|w_{uv}|\ge1$ for every $u$, uniformly in
+the strengths and in $\hat q$, so $\Db\succeq\bm I\succ0$ and $\Db{}^{-1/2}$ exists.
+
+For the second part, we start by expanding $\bm h^{\!\top}\bm h$ using the symmetry of $\Wb$:
+\begin{align}
+\bm h^{\!\top}\bm h
+&=\sum_uD_uf_u^2=\sum_{u,v}|w_{uv}|f_u^2
+=\tfrac12\sum_{u,v}|w_{uv}|\bigl(f_u^2+f_v^2\bigr).
+\label{eq:pf-energy}
+\end{align}
+On the other hand, writing $w_{uv}=\sigma_{uv}|w_{uv}|$ gives
+\begin{equation}
+\bm h^{\!\top}\Db{}^{-1/2}\Wb\Db{}^{-1/2}\bm h
+=\sum_{u,v}|w_{uv}|\,\sigma_{uv}f_uf_v.
+\label{eq:pf-cross}
+\end{equation}
+Subtracting Eq.~\eqref{eq:pf-cross} from Eq.~\eqref{eq:pf-energy} and completing the square,
+\begin{equation}
+\bm h^{\!\top}\Lb\bm h
+=\tfrac12\sum_{u,v}|w_{uv}|\bigl(f_u-\sigma_{uv}f_v\bigr)^2\ge0,
+\label{eq:pf-lower}
+\end{equation}
+which is Eq.~\eqref{eq:quadform} and gives $\lambda_{\min}(\Lb)\ge0$.
+Adding instead of subtracting,
+\begin{equation}
+2\Vert\bm h\Vert^2-\bm h^{\!\top}\Lb\bm h
+=\tfrac12\sum_{u,v}|w_{uv}|\bigl(f_u+\sigma_{uv}f_v\bigr)^2\ge0,
+\label{eq:pf-upper}
+\end{equation}
+so $\lambda_{\max}(\Lb)\le2$.
+No step uses $\eta\le1$, or that the strength is the same on every edge: the argument needs only the symmetry of $\Wb$, which holds for symmetric scores and symmetric strengths, and the unit self-loop.
+The statement therefore holds for all symmetric strengths $\eta_{uv}\ge0$, uniform or edge-wise.
+\hfill$\square$
+
+\subsection{Proof of Theorem~\ref{thm:gauge}}
+With $q=\bm t^\star$ and $\eta\in[\tfrac12,1]$, the weight $w_{uv}=\tilde A_{uv}(1-2\eta\tstar_{uv})$ equals $1$ on homophilic edges and $1-2\eta\le0$ on heterophilic ones.
+Hence $|w_{uv}|=\tilde A_{uv}\bigl(1-2(1-\eta)\tstar_{uv}\bigr)$, which is the $(u,v)$ entry of $\bm W^{(1-\eta)}(\bm t^\star)$, and $\sigma_{uv}=\sstar_{uv}=\bar y_u\bar y_v$ wherever $w_{uv}\neq0$.
+Therefore
+\begin{equation}
+\bm W^{(\eta)}(\bm t^\star)=\Ys\,\bm W^{(1-\eta)}(\bm t^\star)\,\Ys
+\label{eq:pf-gaugeW}
+\end{equation}
+entrywise.
+The degree matrix depends on the absolute values of the weights only, so both sides of Eq.~\eqref{eq:pf-gaugeW} have the same $\bm D$, and $\Ys$ commutes with diagonal matrices.
+Multiplying Eq.~\eqref{eq:pf-gaugeW} by $\bm D^{-1/2}$ on both sides gives $\bm N_\eta=\Ys\bm N_{1-\eta}\Ys$ and, since $\Ys^2=\bm I$, the stated identity.
+The weights of $\bm W^{(1-\eta)}(\bm t^\star)$ lie in $[0,1]$, and at $\eta=1$ they equal $\tilde A_{uv}$, which is the unsigned operator $\bm L_0$.
+
+For the spectrum, $\Ys$ is orthogonal, so the two operators are similar and share their spectrum, and $(\Ys\bm M\Ys)^j=\Ys\bm M^j\Ys$ for every $j\ge0$ gives $g(\Ys\bm M\Ys)=\Ys g(\bm M)\Ys$ for every polynomial $g$.
+
+For the last claim, $\bm L_{1-\eta}(\bm t^\star)$ is the normalized Laplacian of a graph with non-negative weights and degree matrix $\bm D$, so $\bm L_{1-\eta}(\bm t^\star)\bm D^{1/2}\bm 1=\bm D^{1/2}\bm 1-\bm D^{-1/2}|\bm W|\bm 1=\bm 0$.
+Using $\Ys\ys=\bm 1$,
+\[
+\bm L_\eta(\bm t^\star)\,\bm D^{1/2}\ys
+=\Ys\,\bm L_{1-\eta}(\bm t^\star)\,\Ys\bm D^{1/2}\ys
+=\Ys\,\bm L_{1-\eta}(\bm t^\star)\,\bm D^{1/2}\bm 1=\bm 0.
+\tag*{$\square$}
+\]
+
+\subsection{Proof of Theorem~\ref{thm:snr}}
+\textbf{(a)} By Assumption~\ref{ass:features}, $\bm Z=\bm G\ys\bm\mu^{\top}+\bm G\bm\Xi$.
+Row $u$ of $\bm G\bm\Xi$ is the combination $\sum_vG_{uv}\bm\xi_v$ of independent Gaussian vectors, so it is $\mathcal N(\bm 0,\sigma^2\|\bm G_{u\cdot}\|_2^2\bm I)$ and
+\[
+\frac{\langle\bm z_u,\bm\mu\rangle}{\|\bm\mu\|}\sim\mathcal N\Bigl([\bm G\ys]_u\,\|\bm\mu\|,\;\sigma^2\|\bm G_{u\cdot}\|_2^2\Bigr).
+\]
+The readout errs when $\bar y_u\langle\bm z_u,\bm\mu\rangle\le0$, which has probability $\Gt\bigl(\bar y_u[\bm G\ys]_u\|\bm\mu\|/(\sigma\|\bm G_{u\cdot}\|_2)\bigr)$.
+For $\bm G=\Db{}^{-1}\Wb$,
+\[
+\bar y_u[\bm G\ys]_u=\frac{\sum_vw_{uv}\bar y_u\bar y_v}{D_u}=\mar_u,
+\qquad
+\|\bm G_{u\cdot}\|_2=\frac{(\sum_vw_{uv}^2)^{1/2}}{\sum_v|w_{uv}|}=\bigl(\deff_u\bigr)^{-1/2}.
+\]
+
+\noindent\textbf{(b)} The self-loop is homophilic with weight $1$ in all three cases.
+For the unsigned operator all $\tilde d_u$ weights equal $1$, so $\mar_u=(\tilde d_u-2\tilde h_u\tilde d_u)/\tilde d_u=1-2\tilde h_u$ and $\deff_u=\tilde d_u$.
+For oracle pruning the $(1-\tilde h_u)\tilde d_u$ homophilic edges keep weight $1$ and the others weight $0$, so $\mar_u=1$ and $\deff_u=(1-\tilde h_u)\tilde d_u$.
+For oracle signing $w_{uv}=\sstar_{uv}$, so $\mar_u=1$ and $\deff_u=\tilde d_u$.
+\hfill$\square$
+
+\subsection{Proof of Theorem~\ref{thm:optimal}}
+Write $\bm h^{(0)}_v=\bar y_v\bm\mu+\bm\xi_v$ and $s_{uv}=\bar y_u\bar y_v$, with $s_{uu}=1$.
+Then
+\[
+\bar y_u\langle\bm z_u,\hat{\bm\mu}\rangle=\|\bm\mu\|\sum_v\vartheta_vs_{uv}+\bar y_u\sum_v\vartheta_v\langle\bm\xi_v,\hat{\bm\mu}\rangle.
+\]
+Conditionally on $y_u$ and the scores, Assumption~\ref{ass:reliability} gives $\mathbb E[s_{uv}]=1-2p(q_{uv})=c_v$ and $\operatorname{Var}[s_{uv}]=1-c_v^2$, independently across $v$, and the noise terms are independent of the signs with variance $\sigma^2$.
+Hence the conditional mean is $\|\bm\mu\|\sum_v\vartheta_vc_v$ and the conditional variance is $\sum_v\vartheta_v^2\bigl(\|\bm\mu\|^2(1-c_v^2)+\sigma^2\bigr)=\sum_v\vartheta_v^2\varsigma_v^2$, which gives the stated form of $\mathcal J$.
+
+\noindent\textbf{(i)} By the Cauchy--Schwarz inequality,
+\[
+\sum_v\vartheta_vc_v=\sum_v(\vartheta_v\varsigma_v)\frac{c_v}{\varsigma_v}
+\le\Bigl(\sum_v\vartheta_v^2\varsigma_v^2\Bigr)^{1/2}\Bigl(\sum_v\frac{c_v^2}{\varsigma_v^2}\Bigr)^{1/2},
+\]
+with equality if and only if $\vartheta_v\varsigma_v\propto c_v/\varsigma_v$ with a positive factor.
+
+\noindent\textbf{(ii)} For $\bm\vartheta\ge0$ we have $\sum_v\vartheta_vc_v\le\sum_v\vartheta_v(c_v)_+$, with equality if and only if $\vartheta_v=0$ whenever $c_v<0$, and the Cauchy--Schwarz inequality applied to $(c_v)_+$ gives the bound and its equality case.
+
+\noindent\textbf{(iii)} $(\mathcal J^\star)^2-(\mathcal J^\star_+)^2=\|\bm\mu\|^2\sum_{v:\,c_v<0}c_v^2/\varsigma_v^2$, and $c_v<0$ if and only if $p(q_{uv})>\tfrac12$.
+\hfill$\square$
+
+\subsection{Proof of Theorem~\ref{thm:brier-snr}}
+Fix a node $u$ and let $\bm w=(W_{uv})_v$ and $\bm s=(\sstar_{uv})_v$ be the vectors of weights and of true signs over the $\tilde d_u$ edges of $u$, self-loop included.
+Then $\|\bm s\|_2=\sqrt{\tilde d_u}$, and $\bm w\neq\bm 0$ because $W_{uu}=1$.
+
+\emph{(i)} By Theorem~\ref{thm:snr}(a) and Eq.~\eqref{eq:margin},
+\[
+\snr_u=\mar_u\sqrt{\deff_u}=\frac{\sum_vW_{uv}\sstar_{uv}}{\sum_v|W_{uv}|}\cdot\frac{\sum_v|W_{uv}|}{\bigl(\sum_vW_{uv}^2\bigr)^{1/2}}
+=\frac{\langle\bm w,\bm s\rangle}{\|\bm w\|_2}=\sqrt{\tilde d_u}\,\cos\theta_u .
+\]
+
+\emph{(ii)} The squared distance from $\bm s$ to the line spanned by $\bm w$ is $\|\bm s\|_2^2\sin^2\theta_u$, and it is at most $\|\bm s-\bm w\|_2^2$ because $\bm w$ lies on that line.
+Since $W_{uv}-\sstar_{uv}=(1-2\eta_{uv}\hat q_{uv})-(1-2\tstar_{uv})=-2(\eta_{uv}\hat q_{uv}-\tstar_{uv})$, also on the self-loop where both sides vanish, $\|\bm s-\bm w\|_2^2=4\,\tilde d_u\,b^{\eta}_u$.
+With (i), $\tilde d_u-\snr_u^2=\tilde d_u\sin^2\theta_u\le4\,\tilde d_u\,b^{\eta}_u$.
+If $\langle\bm w,\bm s\rangle\le0$, then $\|\bm s-\bm w\|_2^2=\|\bm s\|_2^2-2\langle\bm w,\bm s\rangle+\|\bm w\|_2^2\ge\|\bm s\|_2^2$, i.e., $b^{\eta}_u\ge\tfrac14$.
+Hence $b^{\eta}_u<\tfrac14$ implies $\snr_u>0$, and the lower bound on $\snr_u^2$ gives the one on $\snr_u$.
+No step uses that the strength is the same on every edge.
+\hfill$\square$
+
+\subsection{Proof of Corollary~\ref{cor:breakdown}}
+\emph{(i)} The first claim is Theorem~\ref{thm:brier-snr}(ii).
+For the second, $b^{\eta}_u\le\tilde h_u(1-\tilde h_u)$ gives $\snr_u^2\ge\tilde d_u\bigl(1-4\tilde h_u(1-\tilde h_u)\bigr)=\tilde d_u(1-2\tilde h_u)^2$, the squared unsigned value of Theorem~\ref{thm:snr}(b).
+
+\emph{(ii)} For hard signs, $\|\bm w\|_2=\sqrt{\tilde d_u}$ and $\langle\bm w,\bm s\rangle=\tilde d_u(1-2\epsilon_u)$, so Theorem~\ref{thm:brier-snr}(i) gives $\snr_u=(1-2\epsilon_u)\sqrt{\tilde d_u}$.
+All absolute weights equal $1$, so the frustration of Eq.~\eqref{eq:frustration} is $\epsilon$ and the label frequency is $2\epsilon$ by Theorem~\ref{thm:freq} in Appendix~\ref{app:spectral}.
+The unsigned operator has $W_{uv}=1$, which differs from $\sstar_{uv}$ exactly on the heterophilic edges, so $\epsilon_u=\tilde h_u$ and $\epsilon=H/M$.
+\hfill$\square$

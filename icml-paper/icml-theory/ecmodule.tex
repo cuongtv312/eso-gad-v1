@@ -1,0 +1,61 @@
+Recent evidence on edge heterophily discrimination shows that homophilic and heterophilic edges can be estimated from local features~\citep{GREET, H2-FDetector}.
+We therefore cast edge-semantics estimation as a supervised task and learn, for each edge $(u,v)\in\cE$, a heterophily probability
+\begin{equation}
+  q_{uv} \;=\; \Pr\!\left[\, y_u \neq y_v \,\middle|\, \vz_{uv} \,\right]
+  \;\in\; [0,1],
+  \label{eq:quv}
+\end{equation}
+where $\vz_{uv}$ is a symmetric edge descriptor and the probability is parameterized by a small multilayer perceptron (MLP).
+The probabilistic design is necessary because the labeled set $\cV_L$ is tiny and severely imbalanced: unlike hard pruning, where each false positive deletes the local structure, a calibrated soft probability is expected to degrade gracefully when there is uncertainty in classifying the edge.
+
+The edge descriptor concatenates a feature block $\vz^{x}_{uv}$ and a local structural block $\vz^{s}_{uv}$,
+\begin{equation}
+\begin{aligned}
+  \vz_{uv} &= \bigl[\,\vz^{x}_{uv} \,\|\, \vz^{s}_{uv}\bigr],\\
+  \vz^{x}_{uv} &=
+  \bigl[\, |\vx_u-\vx_v|,\; \vx_u\odot\vx_v,\; \cos(\vx_u,\vx_v) \,\bigr],\\
+  \vz^{s}_{uv} &=
+  \Bigl[\,
+    \log(1{+}d_u)+\log(1{+}d_v),\;
+    \bigl|\log\tfrac{1+d_u}{1+d_v}\bigr|,\\
+    &\qquad J_{uv},\;
+    \tfrac{|\cN_u\cap\cN_v|}{\sqrt{d_u d_v}}
+  \,\Bigr],
+\end{aligned}
+  \label{eq:zuv}
+\end{equation}
+where $\odot$ is the Hadamard product and $J_{uv}=|\cN_u\cap\cN_v|/|\cN_u\cup\cN_v|$ the Jaccard overlap of the endpoint neighborhoods.
+The feature block combines three symmetric similarity measures of the endpoint features, a standard basis for edge representations~\citep{node2vec,CARE-GNN, GREET}.
+The structural block encodes the magnitude and asymmetry of endpoint connectivity and the triadic closure around the edge: a camouflaged anomaly can be attached to well-connected normal nodes but rarely shares their neighborhoods~\citep{CARE-GNN,PCGNN}.
+By construction, $\vz_{uv}$ is symmetric and uses no label.
+
+The training target $t_{uv}$ depends on how many endpoints of an edge belong to $\mathcal{V}_L$.
+Let $\mathcal{E}_2$ and $\mathcal{E}_1$ collect the edges with two and with one labeled endpoint, respectively, and $\mathcal{E}_0$ the remaining edges.
+For $(u,v)\in\mathcal{E}_2\cup\mathcal{E}_1$ we assign the binary heterophily target
+\begin{equation}
+  t_{uv} =
+  \begin{cases}
+    \mathds{1}\!\left[\, y_u \neq y_v \,\right], & (u,v)\in\mathcal{E}_2,\\[2pt]
+    y_u, & (u,v)\in\mathcal{E}_1,\; u \in \mathcal{V}_L,\\[2pt]
+    y_v, & (u,v)\in\mathcal{E}_1,\; v \in \mathcal{V}_L .
+  \end{cases}
+  \label{eq:edge-target}
+\end{equation}
+The first case is the definition of edge heterophily.
+The remaining cases are the same definition evaluated under modal imputation of the missing endpoint: because anomalies are rare, the marginally most probable label of an unobserved node is $\hat{y}=0$, and $\mathds{1}[\,y_u \neq 0\,] = y_u$.
+Admitting the approximated targets in $\mathcal{E}_1$ trades label noise against the number of training samples.
+\emph{What this target estimates} is known exactly: singly-labeled targets rank edges by $\iota=\tfrac12q^\star+P_{aa}$, the probability that the edge touches an anomaly, with $q^\star$ the posterior of Eq.~\eqref{eq:quv} and $P_{aa}$ the probability that both endpoints are anomalous, so the resulting scores have a reliability slope $q^\star/\iota\in[0,2]$ (Proposition~\ref{prop:e1}, Appendix~\ref{app:supervision}).
+This fixes two choices of Section~\ref{sec:strength}: the strength may rescale a score by up to $\eta_{\max}=2$, and it may vary by edge.
+
+A shallow MLP with parameters $\phi$ produces the soft heterophily score $\hat{q}_{uv} = \text{MLP}_\phi(\vz_{uv})$ and is trained with
+\begin{equation}
+    \mathcal{L}_{EC} = \mathcal{L}_{BCE}(t_{uv}, \hat{q}_{uv}) +   \mathcal{L}_{MSE}(t_{uv}, \hat{q}_{uv}),
+    \label{eq:LossEC}
+\end{equation}
+where $\mathcal{L}_{BCE}$ and $\mathcal{L}_{MSE}$ are the binary cross entropy loss and the Brier loss, respectively.
+The Brier loss encourages calibrated edge-heterophily probabilities, since edge-level predictions in GNNs can exhibit substantial probability miscalibration \citep{nascimento2024innout}; it is also the quantity that bounds node separability (Theorem~\ref{thm:brier-snr}).
+To reduce the estimation noise caused by the sparsity of the training data, the calibrator is cross-fitted with folds that are grouped by node.
+The labeled nodes $\mathcal{V}_L$ are split into $K$ class-stratified folds $\mathcal{F}_1,\dots,\mathcal{F}_K$, and the $j$-th model $\phi^{(j)}$ is trained on the edges of $\mathcal{E}_2\cup\mathcal{E}_1$ none of whose labeled endpoints lies in $\mathcal{F}_j$.
+An edge is then scored by the average of the models whose held-out fold contains one of its endpoints, and by the average of all $K$ models when neither endpoint is labeled.
+\emph{Grouping the folds by node} keeps the label of a node out of the scores of its own edges, up to pairs whose endpoints lie in two different folds, which are fewer than one percent of the edges of a labeled node (Proposition~\ref{prop:crossfit}).
+Finally, we set $\hat{q}_{uu} = 0$, i.e., the self-loop edge is always homophilic.

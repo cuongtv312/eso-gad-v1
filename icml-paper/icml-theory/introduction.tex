@@ -1,0 +1,29 @@
+Graph anomaly detection (GAD) aims to identify a small set of outlier nodes and is a fundamental task in graph-based applications such as fraudulent transaction detection, malicious user identification and spam detection \citep{GADSurvey, GADBench}.
+In the semi-supervised setting, popular GNNs such as the Graph Convolutional Network (GCN) \citep{GCN} and the Graph Attention Network (GAT) \citep{GAT} suffer from under-performance, as their low-pass filters smooth out the high-frequency components carried by anomalous nodes.
+
+General spectral GNNs extend these low-pass filters with designed polynomial bases, which learn or approximate responses over specific frequency regions on the graph \citep{defferrard2016convolutional,BernNet}.
+In GAD, Beta-wavelet filters capture information from multiple frequency bands and identify a spectral right-shift associated with target nodes \citep{BWGNN}, and subsequent methods further connect graph heterophily with anomaly signals \citep{AMNet,GHRN,SEC-GFD,DSGAD,ChiGAD}.
+Spectral methods for GAD nevertheless focus on separating low-frequency and high-frequency bands over an unsigned spectral operator.
+In these approaches, heterophilic edges are consequently treated as noise and are either smoothed out or pruned, which removes the local information they carry.
+The underlying reason is that the unsigned Laplacian can only express a similarity relation between two endpoints of a given edge.
+Since graph frequency is defined relative to the chosen Laplacian, a label transition appears as high-frequency energy partly because the unsigned operator incorrectly expects agreement across that edge.
+This motivates encoding the local semantics of heterophilic edges, where anomalies typically reside, directly into the construction of the spectral filter.
+
+Recent work on edge heterophily discrimination supports this view by showing that homophilic and heterophilic edges can be inferred and used differently rather than uniformly smoothed \citep{GREET,H2-FDetector}, and signed spectral analysis shows that a signed Laplacian supports learnable frequency-domain architectures \citep{KunegisSigned,MSGNN}.
+However, transferring this principle to semi-supervised GAD remains challenging.
+The first difficulty is that edge semantics must be estimated from a small and severely imbalanced labeled set, so a hard sign assignment is unreliable.
+Secondly, any estimation error of the estimated edge semantics propagates into the later spectral operator, which destabilizes the learning of the anomaly signal.
+
+In this work, we propose ESO-GAD, an \textbf{E}dge-calibrated \textbf{S}igned \textbf{O}perator for \textbf{G}raph \textbf{A}nomaly \textbf{D}etection that encodes edge semantics into the operator on which a Beta-wavelet filter bank is defined.
+We first estimate the probability that an edge joins nodes of different classes with an edge calibrator, trained on edge labels that are approximately constructed from the labeled node training set.
+The estimated heterophily probabilities are then frozen, converted into soft edge signs and integrated into a signed normalized Laplacian.
+This conversion is governed by a learnable calibration strength for every edge, which determines how far the model commits to each estimated probability and where the sign of an edge flips.
+A gating mechanism anchored by a Kullback-Leibler (KL) term finally combines the signals from different frequency bands to identify anomalous nodes.
+Our contributions are summarized as follows.
+\begin{itemize}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\item \textbf{Operator.} We introduce a calibrated signed operator whose spectrum is valid for every calibrator and every strength, which contains the unsigned operator of BWGNN as a special case, and in which the strength scales the proposal of a frozen, cross-fitted calibrator instead of signing edges freely.
+\item \textbf{Theory.} We show that (i) with correct signs the signed operator is a change of gauge that makes a heterophilic graph spectrally equivalent to a homophilic one; (ii) signing keeps the evidence that pruning discards, and soft signs are the optimal edge weights under uncertain edge semantics, an optimum that the non-negative coefficients of standard graph attention cannot reach; (iii) the separability lost to an imperfect calibrator is at most four times its local Brier score, a second-order loss.
+% [EXPERIMENTS] Third bullet, to be restored with Section 6:
+% \item \textbf{Experiments.} Under the GADBench protocol \citep{GADBench}, ...
+\end{itemize}

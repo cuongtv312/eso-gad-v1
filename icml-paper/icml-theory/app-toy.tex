@@ -1,0 +1,179 @@
+\section{A Controlled Graph: Illustration of the Results and Predictions for the Benchmarks}\label{app:toy}
+% Source of every number in this appendix: the pilot of Dec 19, 2026 (theory-phase1/toy_experiment_plan.md, Section 9):
+% synthetic graph, three random draws, simulated edge scores. To be replaced by the full runs of toy_gad.py (10 draws).
+The results of Section~\ref{sec:theory} are statements about one propagation step with a linear readout.
+This appendix illustrates them on a synthetic graph in which the edge semantics, the features and the quality of the edge scores are controlled, first with the exact quantities of the theorems and then with the trained model of Section~\ref{sec:method}, and it states what the results predict for the benchmark graphs.
+The numbers are from three random draws of the graph and are meant as an illustration: the standard deviation of AUPRC over the draws is between 3 and 13 points, so only large differences should be read.
+
+\subsection{The Controlled Graph}\label{app:toy-graph}
+The graph has $n=3{,}000$ nodes in four roles (Table~\ref{tab:toy-roles}), chosen such that each result has nodes on which its statement is visible.
+\emph{Camouflaged anomalies} are mostly linked to normal nodes and \emph{ring anomalies} mostly to each other.
+\emph{Victim normals} are normal nodes with many anomalous neighbors, so that a large local heterophily does not by itself reveal the class.
+Edges are drawn from a four-block random graph and symmetrized, and self-loops are added, which gives about $80{,}000$ ordered edges, an anomaly rate of $8\%$ and an edge heterophily ratio $H/M=5.4\%$.
+The features follow Assumption~\ref{ass:features} exactly, $\vx_u=\bar y_u\bm\mu+\bm\xi_u$ with $d=16$ and $\|\bm\mu\|/\sigma=0.5$, for which the features of a node alone give an AUROC of about $0.76$.
+As in the semi-supervised protocol of GADBench~\citep{GADBench}, $100$ nodes are labeled for training, $20$ of them anomalous, $100$ further nodes are used for validation and the rest for testing.
+
+\begin{table}[h]
+\centering
+\caption{Roles of the controlled graph (first draw). $\tilde h_u$ and $\tilde d_u$ are averages over the role; the last three columns are the node factor $\snr_u$ of one propagation step with oracle edge information, averaged over the role (Theorem~\ref{thm:snr}(b)).}
+\label{tab:toy-roles}
+\small
+\begin{tabular}{llrrrrrr}
+\toprule
+Role & Class & Nodes & $\tilde d_u$ & $\tilde h_u$ & Unsigned & Pruned & Signed \\
+\midrule
+Ordinary normal & normal & 2,484 & 29.3 & 0.01 & 5.27 & 5.36 & 5.39 \\
+Victim normal & normal & 276 & 9.0 & 0.54 & $-0.27$ & 1.96 & 2.96 \\
+Camouflaged anomaly & anomaly & 144 & 16.2 & 0.75 & $-2.01$ & 1.96 & 4.00 \\
+Ring anomaly & anomaly & 96 & 24.3 & 0.16 & 3.29 & 4.48 & 4.91 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The edge scores come from four sources, all symmetric with $q_{uu}=0$.
+(i) \emph{Oracle} scores, $q=\bm t^\star$.
+(ii) \emph{Hard signs with independent errors}: the indicator of each pair is flipped with probability $\epsilon$, independently over the pairs.
+(iii) \emph{Calibrated pair scores} of sharpness $\Delta$: each pair carries a covariate $c_{uv}=\Delta\,\tstar_{uv}+\mathcal N(0,1)$ that is independent of the features, and $q_{uv}=\Pr[\tstar_{uv}=1\mid c_{uv}]$. Assumption~\ref{ass:reliability} then holds with $p(q)=q$, and the edge AUROC of the scores is $0.76$, $0.92$ and $0.98$ for $\Delta=1,2,3$.
+(iv) \emph{Node-driven} scores, $q_{uv}=\pi_u(1-\pi_v)+\pi_v(1-\pi_u)$, where $\pi_u$ is the posterior anomaly probability of node $u$ given its own features. These scores are a function of the two endpoint features, so Assumption~\ref{ass:reliability} fails.
+All sources enter the operator with a uniform strength $\eta=1$.
+
+\subsection{Correctness under Exact Signs (Theorems~\ref{thm:gauge} and~\ref{thm:snr})}\label{app:toy-correct}
+The last three columns of Table~\ref{tab:toy-roles} are the three values of Theorem~\ref{thm:snr}(b).
+Under the unsigned operator the node factor of the camouflaged anomalies and of the victim normals is negative on average, i.e., these nodes are placed on the side of the other class; this is the case for $99\%$ of the camouflaged anomalies (Table~\ref{tab:toy-brier}).
+Oracle pruning places them on the correct side at $\sqrt{(1-\tilde h_u)\tilde d_u}$, and oracle signing reaches $\sqrt{\tilde d_u}$ for every role, which is the node-level form of the gauge identity of Theorem~\ref{thm:gauge}: for the camouflaged anomalies the signed factor is twice the pruned one, as $(1-\tilde h_u)^{-1/2}=2$ at $\tilde h_u=0.75$.
+In the spectrum, the label frequency is $2H/M=0.108$ for the unsigned operator and $0$ for the oracle signed operator (Theorem~\ref{thm:freq}).
+
+Table~\ref{tab:toy-readout} compares the error of the one-step readout $\sgn\langle\bm z_u,\bm\mu\rangle$ with the prediction $\Gt(\snr_u\|\bm\mu\|/\sigma)$ of Theorem~\ref{thm:snr}(a), and reports the trained model with the same operators.
+The measured errors follow the predicted ones; on a single draw the largest deviations are $0.04$ on the $240$ anomalies and $0.012$ on the $2{,}760$ normal nodes.
+The ordering of the one-step analysis is preserved after training: the unsigned bank, which is BWGNN, reaches an AUROC of $69.6$, oracle pruning $96.3$ and oracle signing $99.5$.
+The difference between signing and pruning is small in AUROC and larger in AUPRC ($93.6$ against $80.3$).
+
+\begin{table}[h]
+\centering
+\caption{One-step readout error on the controlled graph, measured against the prediction of Theorem~\ref{thm:snr}(a) (first draw), and test scores of the trained model with the same operator (mean of three draws, in percent).}
+\label{tab:toy-readout}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{2}{c}{Error on anomalies} & \multicolumn{2}{c}{Error on normal nodes} & \multicolumn{2}{c}{Trained model} \\
+Operator & measured & predicted & measured & predicted & AUROC & AUPRC \\
+\midrule
+Unsigned ($\eta=0$, BWGNN) & 0.550 & 0.519 & 0.048 & 0.060 & 69.6 & 21.1 \\
+Oracle pruning & 0.150 & 0.108 & 0.020 & 0.021 & 96.3 & 80.3 \\
+Oracle signing & 0.013 & 0.019 & 0.015 & 0.012 & 99.5 & 93.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Optimality under Uncertain Signs (Theorem~\ref{thm:optimal})}\label{app:toy-optimal}
+Table~\ref{tab:toy-trained} reports the trained model when the edge semantics are uncertain.
+With the same scores, the operator is built by signing (Eq.~\eqref{eq:Wentry}), by reweighting ($W_{uv}=\tilde A_{uv}(1-\hat q_{uv})$) or by pruning ($W_{uv}=\tilde A_{uv}\mathds{1}[\hat q_{uv}<\tfrac12]$).
+The last column is a \emph{carrier control}: the unsigned operator, with the node mean of the scores added as an input feature.
+It tests whether the signed operator does more than inject a neighborhood summary of the scores (Remark~\ref{rem:pathways}).
+
+\begin{table}[h]
+\centering
+\caption{Test AUROC / AUPRC (percent, mean of three draws) of the trained model on the controlled graph, by source of the edge scores and by the way the scores enter the operator. The unsigned operator (BWGNN) reaches $69.6$ / $21.1$.}
+\label{tab:toy-trained}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Source of the scores & Sign & Reweight & Prune & Carrier control \\
+\midrule
+Oracle & 99.5 / 93.6 & -- & 96.3 / 80.3 & 88.4 / 45.6 \\
+Hard signs, $\epsilon=0.30$ & 85.7 / 45.5 & -- & -- & 77.1 / 26.6 \\
+Calibrated pair scores, $\Delta=1$ & 70.4 / 21.7 & 69.2 / 21.0 & 69.7 / 21.3 & 69.9 / 17.1 \\
+Calibrated pair scores, $\Delta=2$ & 90.5 / 46.4 & 71.8 / 24.1 & 71.4 / 24.5 & 76.2 / 22.8 \\
+Calibrated pair scores, $\Delta=3$ & 97.6 / 77.0 & 80.5 / 37.0 & 82.8 / 42.0 & 86.5 / 39.8 \\
+Node-driven & 64.7 / 15.4 & -- & -- & 66.8 / 17.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three observations match Theorem~\ref{thm:optimal}.
+First, once the scores are sharp enough to put probability above $\tfrac12$ on some edges ($\Delta\ge2$), signing is far above the two non-negative rules, which stay close to the unsigned operator: at $\Delta=2$ the AUROC is $90.5$ for signing against $71.8$ and $71.4$.
+This is the gap of part~(iii), the information on the edges that are more likely heterophilic than not, which no non-negative weighting can use.
+At $\Delta=1$ almost no edge has a posterior above $\tfrac12$, the gap vanishes, and all three rules coincide with the unsigned operator.
+Second, the carrier control recovers a part of the gain but not all of it ($76.2$ against $90.5$ at $\Delta=2$, and $88.4$ against $99.5$ with oracle scores), so the signed operator is not only a carrier of the node mean of the scores.
+Third, the node-driven scores give no gain over the unsigned operator ($64.7$ against $69.6$), although they are computed with the true class direction $\bm\mu$.
+Such scores are a function of the endpoint features, and the signs they induce carry no evidence about a pair beyond what the two nodes already contribute; this is the case that the scope of Assumption~\ref{ass:reliability} excludes.
+
+\subsection{Error Bound for Estimated Scores (Theorem~\ref{thm:brier-snr} and Corollary~\ref{cor:breakdown})}\label{app:toy-brier}
+For every node of the graph and every source of scores, the loss $1-\snr_u^2/\tilde d_u$ lies below $4\,b^{\eta}_u$, as Theorem~\ref{thm:brier-snr}(ii) states; the largest violation over all nodes is of the order of the rounding error ($10^{-7}$).
+Table~\ref{tab:toy-brier} reports the local Brier score of the camouflaged anomalies, the nodes that the unsigned operator places on the wrong side.
+
+\begin{table}[h]
+\centering
+\caption{Camouflaged anomalies of the controlled graph (first draw): mean local Brier score $b^{\eta}_u$ at $\eta=1$, share of nodes below the threshold $\tfrac14$ of Corollary~\ref{cor:breakdown}(i), share placed on the correct side by one propagation step, and test AUROC of the trained model (percent, mean of three draws).}
+\label{tab:toy-brier}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Source of the scores & Mean $b^{\eta}_u$ & Share with $b^{\eta}_u<\tfrac14$ & Share on the correct side & AUROC \\
+\midrule
+None (unsigned, $b^{0}_u=\tilde h_u$) & 0.750 & 0.00 & 0.01 & 69.6 \\
+Node-driven & 0.512 & 0.01 & 0.05 & 64.7 \\
+Calibrated pair scores, $\Delta=1$ & 0.587 & 0.00 & 0.02 & 70.4 \\
+Calibrated pair scores, $\Delta=2$ & 0.362 & 0.10 & 0.64 & 90.5 \\
+Calibrated pair scores, $\Delta=3$ & 0.168 & 0.85 & 0.99 & 97.6 \\
+Hard signs, $\epsilon=0.30$ & 0.293 & 0.30 & 0.96 & 85.7 \\
+Oracle & 0 & 1.00 & 1.00 & 99.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The trained model follows the local Brier score of these nodes: it stays at the level of the unsigned operator while the score is far above $\tfrac14$, and it approaches the oracle as the score falls through the threshold.
+The threshold is sufficient and not necessary.
+At $\Delta=2$ only $10\%$ of the camouflaged anomalies are below it, but $64\%$ are already on the correct side.
+Hard signs make this explicit: by Corollary~\ref{cor:breakdown}(ii) their node factor is $(1-2\epsilon_u)\sqrt{\tilde d_u}$, positive for every $\epsilon_u<\tfrac12$, while $b^{\eta}_u=\epsilon_u$.
+With $\epsilon=0.30$ the label frequency is $2\epsilon\approx0.6$, far above the $0.108$ of the unsigned operator, since $\epsilon$ exceeds $H/M=0.054$; the label signal as a whole is therefore less smooth than without signs.
+Nevertheless $96\%$ of the camouflaged anomalies are on the correct side and the AUROC rises from $69.6$ to $85.7$, because detection is decided at the nodes with $\tilde h_u>\tfrac12$, where $\epsilon_u<\tilde h_u$.
+The two breakdown points of Corollary~\ref{cor:breakdown} thus answer different questions, and for independent sign errors the node-level one is the relevant one for detection.
+
+\subsection{What the Results Predict for the Benchmark Graphs}\label{app:toy-predict}
+On the controlled graph, signing improves on the unsigned operator when three conditions hold together, each of which is a measurable property of a benchmark graph and of its Phase~1 scores.
+\begin{enumerate}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\item \emph{Sharpness at the camouflaged nodes} (Theorem~\ref{thm:brier-snr}, Corollary~\ref{cor:breakdown}). The local Brier score of the recalibrated scores is below $\tfrac14$, or at least below $\tilde h_u(1-\tilde h_u)$, at the anomalies with $\tilde h_u>\tfrac12$. In terms of the calibrated pair scores, an edge AUROC of $0.76$ ($\Delta=1$) is not enough and $0.92$ ($\Delta=2$) is.
+\item \emph{Pair-level evidence} (Assumption~\ref{ass:reliability}, Theorem~\ref{thm:optimal}). The scores carry evidence about the pair that is not a function of the two endpoint features. Scores that are node-driven give no gain at any nominal quality.
+\item \emph{Camouflage and weak features} (Theorem~\ref{thm:snr}, Corollary~\ref{cor:camouflage}). A share of the anomalies has $\tilde h_u>\tfrac12$, and the features of a node alone do not already separate the classes, so that the $\sqrt{\tilde d_u}$ of the signed low-pass channel is needed against the $2\tilde h_u\le2$ of the unsigned high-pass channel.
+\end{enumerate}
+\noindent These conditions give the following predictions, to be tested by the experiments of Section~\ref{sec:experiments}.
+
+\smallskip\noindent\textbf{(P1) Headroom.} With oracle signs, used for analysis only, signing improves on the unsigned operator on every graph in which a share of the anomalies is camouflaged, and the more the weaker the features (Theorems~\ref{thm:gauge} and~\ref{thm:snr}).
+
+\smallskip\noindent\textbf{(P2) Sign against reweight and prune.} The ordering Sign $>$ Reweight $\approx$ Prune appears only when the scores put probability above $\tfrac12$ on a share of the truly heterophilic edges; with flatter scores the three rules coincide with the unsigned operator (Theorem~\ref{thm:optimal}(iii)).
+
+\smallskip\noindent\textbf{(P3) Dose and response.} Over graphs and label budgets, the gain of ESO-GAD over its $\eta=0$ member increases as the local Brier score of the camouflaged anomalies decreases, and it is absent while that score stays far above $\tfrac14$ (Theorem~\ref{thm:brier-snr}).
+
+\smallskip\noindent\textbf{(P4) Carrier control.} Adding the node mean of the scores to the features of the unsigned model recovers a part of the gain of signing, and not all of it.
+
+\smallskip\noindent\textbf{(P5) Type of the errors.} Sign errors that are independent over the pairs are tolerated far beyond the rate $H/M$, whereas scores determined by the endpoint features give no gain (Corollary~\ref{cor:breakdown}(ii), Assumption~\ref{ass:reliability}).
+
+\smallskip
+Table~\ref{tab:toy-predict} applies the first condition to the graphs on which the quality of the Phase~1 scores has been measured with $100$ labeled nodes.
+On these four graphs the edge AUROC of the calibrator is between $0.50$ and $0.65$, below the $0.76$ at which the controlled graph still shows no gain, and the descriptor of Eq.~\eqref{eq:zuv} is dominated by functions of the two endpoint features, so the second condition is not met either.
+The prediction for these graphs is therefore that ESO-GAD performs at the level of its unsigned member $\eta=0$.
+On Weibo the third condition fails as well: about three quarters of the neighbors of an anomaly are anomalies, so the anomalies are not camouflaged, and the imputation of Eq.~\eqref{eq:edge-target} assigns a negative sign to the anomaly--anomaly edges (Corollary~\ref{cor:camouflage}), which predicts a loss rather than a gain.
+For Amazon, YelpChi and T-Finance the three quantities remain to be measured.
+
+\begin{table}[h]
+\centering
+\caption{Predictions for benchmark graphs from the quality of the Phase~1 scores ($100$ labeled nodes; edge AUROC on held-out edges, computed with all labels for analysis). The regime refers to the calibrated pair scores of the controlled graph, where an edge AUROC of $0.76$ ($\Delta=1$) gives no gain and $0.92$ ($\Delta=2$) a large one. On Weibo the anomalies are in addition not camouflaged.}
+\label{tab:toy-predict}
+\small
+\begin{tabular}{lcll}
+\toprule
+Graph & Edge AUROC of $\hat q$ & Regime & Predicted effect of signing \\
+\midrule
+Reddit & 0.50 & below $\Delta=1$ & none \\
+Questions & 0.56 & below $\Delta=1$ & none \\
+Tolokers & 0.59 & below $\Delta=1$ & none \\
+Weibo & 0.65 & below $\Delta=1$ & none, or a loss \\
+Amazon, YelpChi, T-Finance & to be measured & -- & a gain only under conditions 1--3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+% [EXPERIMENTS] Observed with the current code (z2/todo_z2.md, Sections 17 and 22; not part of this version):
+%   edge-wise ESO-GAD minus BWGNN, AUROC, default settings, four seed sets:
+%   Reddit +0.27, Questions -0.04, Tolokers -0.32, Weibo -0.56, Amazon +0.08, YelpChi +0.69, T-Finance +0.55; none significant.
