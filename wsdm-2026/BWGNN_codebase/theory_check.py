@@ -1,6 +1,7 @@
 """Numerical checks of the theory (Section 5 and Appendix A of the paper).
 
     python theory_check.py synthetic                 # every statement on random graphs, CPU
+    python theory_check.py crossfit                  # the cross-fitting proposition on the calibrator's code, CPU
     python theory_check.py real --dataset amazon     # oracle diagnostics on a real graph
 
 `synthetic` draws random two-class graphs with random symmetric scores and
@@ -8,6 +9,11 @@ eta in [0, 1.6] and checks every identity and bound. Each check is printed
 with the id of the claim it belongs to (theory-phase1/theory.md, "Claims")
 and the paper statement. Keep the three in sync: when a statement changes,
 change theory.tex, proof.tex, the check here and the claims table together.
+
+`crossfit` runs the paper's calibrator (edge_calibration.py) on a synthetic
+graph twice, the second time with the label of one training node flipped and
+the folds held fixed, and compares the scores of that node's edges
+(Proposition "label-free scores under node-grouped cross-fitting").
 
 `real` uses ALL ground-truth labels and is analysis only.
 """
@@ -454,8 +460,73 @@ def run_synthetic(graphs=40, seed=0):
     check_monte_carlo(rng, ck)
     check_prop2(rng, ck)
     passed, total = ck.report()
-    print('Proposition 3 is a property of the cross-fitting procedure and has no numerical check.')
+    print('The cross-fitting proposition is checked on the calibrator itself: python theory_check.py crossfit')
     return ck, passed == total
+
+
+# ----------------------------------------------------------------------------
+# the cross-fitting proposition, on the calibrator's code
+# ----------------------------------------------------------------------------
+
+def run_crossfit(nodes=12, edge_epochs=60, seed=0, tol=1e-6):
+    """Flip the label of one training node u (folds held fixed) and rerun Phase 1.
+    (i)  pairs (u, v) with v unlabeled or in the fold of u: the score must not move;
+    (ii) pairs (u, v) with v in another fold: the score may move (that fold's model is trained with y_u).
+    Returns True if (i) holds for every tested node."""
+    import torch
+    import edge_calibration as ec
+    import gadbench
+    from run_esogad_c import load
+
+    graph, _ = load('synthetic')
+    labels = graph.ndata['label']
+    train_mask = gadbench.split_masks(graph, 0)[0]
+    src, dst = graph.edges()
+    fold_of = ec.stratified_fold_assignment(labels, train_mask, 5, seed)
+    original = ec.stratified_fold_assignment
+    ec.stratified_fold_assignment = lambda *a, **k: fold_of.clone()      # the proposition takes the partition as given
+
+    def scores(y):
+        torch.manual_seed(seed)
+        q, _ = ec.cross_fitted_edge_calibration(graph, graph.ndata['feature'], y, train_mask, k=5, epochs=edge_epochs, seed=seed,
+                                                edge_target='e1e2', pos_weight=False, train_on_self_loops=False, device=torch.device('cpu'))
+        return q
+
+    try:
+        base = scores(labels)
+        repeat = float((scores(labels) - base).abs().max())
+        train_nodes = train_mask.nonzero(as_tuple=True)[0]
+        cross_count = torch.zeros(graph.num_nodes()).index_add_(0, src, ((fold_of[src] >= 0) & (fold_of[dst] >= 0) & (fold_of[src] != fold_of[dst])).float())
+        order = train_nodes[torch.argsort(cross_count[train_nodes], descending=True)]      # nodes with cross-fold pairs first
+        worst_i, moved_ii, pairs_i, pairs_ii, nodes_with_ii = 0.0, [], 0, 0, 0
+        for u in order[:nodes].tolist():
+            flipped = labels.clone()
+            flipped[u] = 1 - flipped[u]
+            change = (scores(flipped) - base).abs()
+            mine = (src == u) & (dst != u)
+            case_ii = mine & (fold_of[dst] >= 0) & (fold_of[dst] != fold_of[u])
+            case_i = mine & ~case_ii
+            pairs_i += int(case_i.sum())
+            pairs_ii += int(case_ii.sum())
+            if case_i.any():
+                worst_i = max(worst_i, float(change[case_i].max()))
+            if case_ii.any():
+                nodes_with_ii += 1
+                moved_ii.append(float(change[case_ii].max()))
+    finally:
+        ec.stratified_fold_assignment = original
+
+    share = cross_count[train_nodes].sum() / torch.zeros(graph.num_nodes()).index_add_(0, src, (src != dst).float())[train_nodes].sum()
+    ok_repeat, ok_i = repeat <= tol, worst_i <= tol
+    ok_ii = (not moved_ii) or max(moved_ii) > tol
+    print('graph: synthetic, {} nodes, {} training nodes, {} tested'.format(graph.num_nodes(), train_nodes.numel(), min(nodes, order.numel())))
+    print('{}  two identical runs give identical scores  [largest difference {:.1e}]'.format('PASS' if ok_repeat else 'FAIL', repeat))
+    print('{}  (i) v unlabeled or in the fold of u: the score of (u, v) does not depend on y_u  [{} pairs, largest change {:.1e}]'.format(
+        'PASS' if ok_i else 'FAIL', pairs_i, worst_i))
+    print('{}  (ii) v in another fold: the score of (u, v) does depend on y_u  [{} pairs at {} nodes, largest change {}]'.format(
+        'PASS' if ok_ii else 'FAIL', pairs_ii, nodes_with_ii, '{:.1e}'.format(max(moved_ii)) if moved_ii else 'no such pair'))
+    print('cross-fold pairs are {:.2%} of the edges of the training nodes of this graph'.format(float(share)))
+    return ok_repeat and ok_i and ok_ii
 
 
 # ----------------------------------------------------------------------------
@@ -545,6 +616,9 @@ if __name__ == '__main__':
     s = sub.add_parser('synthetic')
     s.add_argument('--graphs', type=int, default=40)
     s.add_argument('--seed', type=int, default=0)
+    c = sub.add_parser('crossfit')
+    c.add_argument('--nodes', type=int, default=12, help='number of training nodes whose label is flipped in turn')
+    c.add_argument('--edge_epochs', type=int, default=60)
     r = sub.add_parser('real')
     r.add_argument('--dataset', type=str, required=True)
     r.add_argument('--draws', type=int, default=5)
@@ -556,4 +630,6 @@ if __name__ == '__main__':
     if args.mode == 'synthetic':
         _, all_ok = run_synthetic(args.graphs, args.seed)
         raise SystemExit(0 if all_ok else 1)
+    if args.mode == 'crossfit':
+        raise SystemExit(0 if run_crossfit(args.nodes, args.edge_epochs) else 1)
     run_real(args.dataset, args.draws, args.out, args.device, not args.no_symmetrize, args.edge_epochs)

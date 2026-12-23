@@ -1,6 +1,7 @@
 \section{A Controlled Graph: Illustration of the Results and Predictions for the Benchmarks}\label{app:toy}
-% Source of every number in this appendix: the pilot of Dec 19, 2026 (theory-phase1/toy_experiment_plan.md, Section 9):
-% synthetic graph, three random draws, simulated edge scores. To be replaced by the full runs of toy_gad.py (10 draws).
+% Source of every number in Tables roles / readout / trained / brier: wsdm-2026/BWGNN_codebase/toy_gad.py
+% (synthetic graph, three random draws, simulated edge scores; `python toy_gad.py` prints the four tables, checked Dec 23, 2026).
+% To be replaced by the full study of theory-phase1/toy_experiment_plan.md (10 draws, sweeps).
 The results of Section~\ref{sec:theory} are statements about one propagation step with a linear readout.
 This appendix illustrates them on a synthetic graph in which the edge semantics, the features and the quality of the edge scores are controlled, first with the exact quantities of the theorems and then with the trained model of Section~\ref{sec:method}, and it states what the results predict for the benchmark graphs.
 The numbers are from three random draws of the graph and are meant as an illustration: the standard deviation of AUPRC over the draws is between 3 and 13 points, so only large differences should be read.

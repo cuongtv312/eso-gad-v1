@@ -5,6 +5,7 @@
 # stays local.
 /*
 !/.gitignore
+!/README.md
 !/theory-phase1/
 !/icml-paper/
 !/wsdm-2026/

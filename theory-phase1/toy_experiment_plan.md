@@ -56,6 +56,8 @@ evidence channel that is independent of the node features, so that Assumption 2 
 - **Dials for the sweeps.** Sharpness $\delta$, error rate $\epsilon$, node-driven share, feature strength $\|\mu\|/\sigma$,
   camouflage level (the 10 in the third row), degree.
 
+**Status, Dec 23:** a first `toy_gad.py` exists. It has the generator, the four score sources, the exact quantities with 11 checks (`--check`) and the trained runs of the pilot, and it reproduces Tables 2–5 of Appendix F; the sweeps S1 and S2, T3's deflection and T6 are not in it yet.
+
 Code to write: `wsdm-2026/BWGNN_codebase/toy_gad.py` (generator, score sources, the exact quantities, the trained runs,
 `--summarize`, figures as PDF). The pilot script is at
 `/tmp/claude-1003/-home-gnn-icml2027-esogad/5d436109-26c4-4ea7-b1f3-2b6d6d595ba0/scratchpad/toy/pilot2.py` (temporary).
