@@ -67,52 +67,40 @@ Using $\Ys\ys=\bm 1$,
 \tag*{$\square$}
 \]
 
-\subsection{Proof of Theorem~\ref{thm:snr}}
-\textbf{(a)} By Assumption~\ref{ass:features}, $\bm Z=\bm G\ys\bm\mu^{\top}+\bm G\bm\Xi$.
-Row $u$ of $\bm G\bm\Xi$ is the combination $\sum_vG_{uv}\bm\xi_v$ of independent Gaussian vectors, so it is $\mathcal N(\bm 0,\sigma^2\|\bm G_{u\cdot}\|_2^2\bm I)$ and
+\subsection{Proof of Proposition~\ref{prop:readout}}
+By Eq.~\eqref{eq:features}, $\bm Z=\bm G\ys\bm\mu^{\top}+\bm G\bm\Xi$, so with $\hat{\bm\mu}=\bm\mu/\|\bm\mu\|$,
 \[
-\frac{\langle\bm z_u,\bm\mu\rangle}{\|\bm\mu\|}\sim\mathcal N\Bigl([\bm G\ys]_u\,\|\bm\mu\|,\;\sigma^2\|\bm G_{u\cdot}\|_2^2\Bigr).
+X:=\bar y_u\langle\bm z_u,\hat{\bm\mu}\rangle=\bar y_u[\bm G\ys]_u\,\|\bm\mu\|+\bar y_u\sum_vG_{uv}\langle\bm\xi_v,\hat{\bm\mu}\rangle .
 \]
-The readout errs when $\bar y_u\langle\bm z_u,\bm\mu\rangle\le0$, which has probability $\Gt\bigl(\bar y_u[\bm G\ys]_u\|\bm\mu\|/(\sigma\|\bm G_{u\cdot}\|_2)\bigr)$.
-For $\bm G=\Db{}^{-1}\Wb$,
+The matrix $\bm G$ is independent of the noise, and the terms $\langle\bm\xi_v,\hat{\bm\mu}\rangle$ are independent with zero mean and variance $\sigma^2$.
+Hence $X$ has mean $m=\bar y_u[\bm G\ys]_u\|\bm\mu\|$ and variance $v=\sigma^2\|\bm G_{u\cdot}\|_2^2$, and $m/\sqrt v=\snr_u(\bm G)\,\|\bm\mu\|/\sigma$.
+The readout errs when $X\le0$.
+For Gaussian noise $X\sim\mathcal N(m,v)$, so this has probability $\Gt(m/\sqrt v)$.
+In general, if $\snr_u(\bm G)>0$ then $m>0$, and Cantelli's inequality gives $\Pr[X\le0]=\Pr[X-m\le-m]\le v/(v+m^2)=\bigl(1+\snr_u(\bm G)^2\|\bm\mu\|^2/\sigma^2\bigr)^{-1}$.
+\hfill$\square$
+
+\subsection{Proof of Theorem~\ref{thm:snr}}
+\textbf{(i)} Row $u$ of $\bm G=\Db{}^{-1}\Wb$ is non-zero because $w_{uu}=1$, and
 \[
 \bar y_u[\bm G\ys]_u=\frac{\sum_vw_{uv}\bar y_u\bar y_v}{D_u}=\mar_u,
 \qquad
-\|\bm G_{u\cdot}\|_2=\frac{(\sum_vw_{uv}^2)^{1/2}}{\sum_v|w_{uv}|}=\bigl(\deff_u\bigr)^{-1/2}.
+\|\bm G_{u\cdot}\|_2=\frac{(\sum_vw_{uv}^2)^{1/2}}{\sum_v|w_{uv}|}=\bigl(\deff_u\bigr)^{-1/2},
 \]
+whose ratio is the claim.
+Since $|\sstar_{uv}|=1$, we have $\bigl|\sum_vw_{uv}\sstar_{uv}\bigr|\le\sum_v|w_{uv}|$, so $\mar_u\in[-1,1]$.
+Finally, $\sum_vw_{uv}^2\le\bigl(\sum_v|w_{uv}|\bigr)^2$ gives $\deff_u\ge1$, and the Cauchy--Schwarz inequality over the at most $\tilde d_u$ non-zero weights of $u$ gives $\bigl(\sum_v|w_{uv}|\bigr)^2\le\tilde d_u\sum_vw_{uv}^2$, i.e., $\deff_u\le\tilde d_u$.
 
-\noindent\textbf{(b)} The self-loop is homophilic with weight $1$ in all three cases.
+\noindent\textbf{(ii)} The self-loop is homophilic with weight $1$ in all three cases.
 For the unsigned operator all $\tilde d_u$ weights equal $1$, so $\mar_u=(\tilde d_u-2\tilde h_u\tilde d_u)/\tilde d_u=1-2\tilde h_u$ and $\deff_u=\tilde d_u$.
 For oracle pruning the $(1-\tilde h_u)\tilde d_u$ homophilic edges keep weight $1$ and the others weight $0$, so $\mar_u=1$ and $\deff_u=(1-\tilde h_u)\tilde d_u$.
 For oracle signing $w_{uv}=\sstar_{uv}$, so $\mar_u=1$ and $\deff_u=\tilde d_u$.
-\hfill$\square$
-
-\subsection{Proof of Theorem~\ref{thm:optimal}}
-Write $\bm h^{(0)}_v=\bar y_v\bm\mu+\bm\xi_v$ and $s_{uv}=\bar y_u\bar y_v$, with $s_{uu}=1$.
-Then
-\[
-\bar y_u\langle\bm z_u,\hat{\bm\mu}\rangle=\|\bm\mu\|\sum_v\vartheta_vs_{uv}+\bar y_u\sum_v\vartheta_v\langle\bm\xi_v,\hat{\bm\mu}\rangle.
-\]
-Conditionally on $y_u$ and the scores, Assumption~\ref{ass:reliability} gives $\mathbb E[s_{uv}]=1-2p(q_{uv})=c_v$ and $\operatorname{Var}[s_{uv}]=1-c_v^2$, independently across $v$, and the noise terms are independent of the signs with variance $\sigma^2$.
-Hence the conditional mean is $\|\bm\mu\|\sum_v\vartheta_vc_v$ and the conditional variance is $\sum_v\vartheta_v^2\bigl(\|\bm\mu\|^2(1-c_v^2)+\sigma^2\bigr)=\sum_v\vartheta_v^2\varsigma_v^2$, which gives the stated form of $\mathcal J$.
-
-\noindent\textbf{(i)} By the Cauchy--Schwarz inequality,
-\[
-\sum_v\vartheta_vc_v=\sum_v(\vartheta_v\varsigma_v)\frac{c_v}{\varsigma_v}
-\le\Bigl(\sum_v\vartheta_v^2\varsigma_v^2\Bigr)^{1/2}\Bigl(\sum_v\frac{c_v^2}{\varsigma_v^2}\Bigr)^{1/2},
-\]
-with equality if and only if $\vartheta_v\varsigma_v\propto c_v/\varsigma_v$ with a positive factor.
-
-\noindent\textbf{(ii)} For $\bm\vartheta\ge0$ we have $\sum_v\vartheta_vc_v\le\sum_v\vartheta_v(c_v)_+$, with equality if and only if $\vartheta_v=0$ whenever $c_v<0$, and the Cauchy--Schwarz inequality applied to $(c_v)_+$ gives the bound and its equality case.
-
-\noindent\textbf{(iii)} $(\mathcal J^\star)^2-(\mathcal J^\star_+)^2=\|\bm\mu\|^2\sum_{v:\,c_v<0}c_v^2/\varsigma_v^2$, and $c_v<0$ if and only if $p(q_{uv})>\tfrac12$.
 \hfill$\square$
 
 \subsection{Proof of Theorem~\ref{thm:brier-snr}}
 Fix a node $u$ and let $\bm w=(W_{uv})_v$ and $\bm s=(\sstar_{uv})_v$ be the vectors of weights and of true signs over the $\tilde d_u$ edges of $u$, self-loop included.
 Then $\|\bm s\|_2=\sqrt{\tilde d_u}$, and $\bm w\neq\bm 0$ because $W_{uu}=1$.
 
-\emph{(i)} By Theorem~\ref{thm:snr}(a) and Eq.~\eqref{eq:margin},
+\emph{(i)} By Theorem~\ref{thm:snr}(i) and Eq.~\eqref{eq:margin},
 \[
 \snr_u=\mar_u\sqrt{\deff_u}=\frac{\sum_vW_{uv}\sstar_{uv}}{\sum_v|W_{uv}|}\cdot\frac{\sum_v|W_{uv}|}{\bigl(\sum_vW_{uv}^2\bigr)^{1/2}}
 =\frac{\langle\bm w,\bm s\rangle}{\|\bm w\|_2}=\sqrt{\tilde d_u}\,\cos\theta_u .
@@ -128,9 +116,23 @@ No step uses that the strength is the same on every edge.
 
 \subsection{Proof of Corollary~\ref{cor:breakdown}}
 \emph{(i)} The first claim is Theorem~\ref{thm:brier-snr}(ii).
-For the second, $b^{\eta}_u\le\tilde h_u(1-\tilde h_u)$ gives $\snr_u^2\ge\tilde d_u\bigl(1-4\tilde h_u(1-\tilde h_u)\bigr)=\tilde d_u(1-2\tilde h_u)^2$, the squared unsigned value of Theorem~\ref{thm:snr}(b).
+For the second, $b^{\eta}_u\le\tilde h_u(1-\tilde h_u)$ gives $\snr_u^2\ge\tilde d_u\bigl(1-4\tilde h_u(1-\tilde h_u)\bigr)=\tilde d_u(1-2\tilde h_u)^2$, the squared unsigned value of Theorem~\ref{thm:snr}(ii).
 
 \emph{(ii)} For hard signs, $\|\bm w\|_2=\sqrt{\tilde d_u}$ and $\langle\bm w,\bm s\rangle=\tilde d_u(1-2\epsilon_u)$, so Theorem~\ref{thm:brier-snr}(i) gives $\snr_u=(1-2\epsilon_u)\sqrt{\tilde d_u}$.
 All absolute weights equal $1$, so the frustration of Eq.~\eqref{eq:frustration} is $\epsilon$ and the label frequency is $2\epsilon$ by Theorem~\ref{thm:freq} in Appendix~\ref{app:spectral}.
 The unsigned operator has $W_{uv}=1$, which differs from $\sstar_{uv}$ exactly on the heterophilic edges, so $\epsilon_u=\tilde h_u$ and $\epsilon=H/M$.
+\hfill$\square$
+
+\subsection{Proof of Theorem~\ref{thm:opt}}
+Let $\bm s=(\sstar_{uv})_v$ be the true signs of the edges of $u$, self-loop included.
+By Eq.~\eqref{eq:nodefactor} and $\bar y_u\bar y_v=\sstar_{uv}$, the node factor of a row with weights $\bm\vartheta$ is $\snr_u=\bar y_u\sum_v\vartheta_v\bar y_v/\|\bm\vartheta\|_2=\langle\bm\vartheta,\bm s\rangle/\|\bm\vartheta\|_2$.
+The weights depend on the scores only, and Assumption~\ref{ass:reliability}(a) gives $\mathbb E[\sstar_{uv}\mid\bm q]=1-2p(q_{uv})=c_v$ for $v\neq u$, with $\sstar_{uu}=1=c_u$.
+Hence $\mathbb E[\snr_u\mid\bm q]=\langle\bm\vartheta,\bm c\rangle/\|\bm\vartheta\|_2$, which is Eq.~\eqref{eq:opt}.
+
+\noindent\textbf{(i)} By the Cauchy--Schwarz inequality, $\langle\bm\vartheta,\bm c\rangle\le\|\bm\vartheta\|_2\|\bm c\|_2$, with equality if and only if $\bm\vartheta\propto\bm c$ with a positive factor.
+
+\noindent\textbf{(ii)} For $\bm\vartheta\ge0$ we have $\langle\bm\vartheta,\bm c\rangle\le\langle\bm\vartheta,\bm c_+\rangle\le\|\bm\vartheta\|_2\|\bm c_+\|_2$.
+The first step is an equality if and only if $\vartheta_v=0$ whenever $c_v<0$, and the second if and only if $\bm\vartheta\propto\bm c_+$ with a positive factor; $\bm c_+\neq\bm 0$ because $c_u=1$.
+
+\noindent\textbf{(iii)} $\|\bm c\|_2^2-\|\bm c_+\|_2^2=\sum_{v:\,c_v<0}c_v^2$, and $c_v<0$ if and only if $p(q_{uv})>\tfrac12$.
 \hfill$\square$

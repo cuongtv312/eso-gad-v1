@@ -1,25 +1,31 @@
 % Section "Theoretical Analysis" (8-page version). Proofs: proof.tex (Appendix B). Further results: app-further.tex (Appendix C).
 % Each statement has a numerical check in src/theory_check.py; keep the two in sync.
-The construction of Section~\ref{sec:method} raises three questions that an empirical comparison alone cannot settle: what the operator does when the signs are right, which edge weights are best when the edge semantics are uncertain, and how much is lost with the estimated scores of a frozen calibrator.
+The construction of Section~\ref{sec:method} raises three questions that an empirical comparison alone cannot settle: what the operator does when the signs are right, how much is lost with the estimated scores of a frozen calibrator, and which edge weights are best when the edge semantics are uncertain.
 This section answers them in turn; all proofs are deferred to Appendix~\ref{app:proofs}, and the results hold for every $\eta\ge0$ unless stated otherwise.
 
-\begin{assumption}[Class-centred features]\label{ass:features}
-$\bm H^{(0)}=\ys\bm\mu^{\top}+\bm\Xi$, where $\bm\mu\in\mathbb R^{d_h}$ and the rows of $\bm\Xi$ are i.i.d.\ $\mathcal N(\bm 0,\sigma^2\bm I)$ and independent of the graph and of the scores.
-\end{assumption}
-
-This is the feature model of contextual stochastic block models~\citep{CSBM,GCTheory}, imposed on the encoder output and conditional on an arbitrary graph.
-For a propagation matrix $\bm G\in\mathbb R^{n\times n}$ we define the \emph{node factor}
+The analysis is organized around a single quantity.
+For a propagation matrix $\bm G\in\mathbb R^{n\times n}$ and a node $u$ with $\bm G_{u\cdot}\neq\bm 0$ we define the \emph{node factor}
 \begin{equation}
 \snr_u(\bm G)=\frac{\bar y_u\,[\bm G\ys]_u}{\|\bm G_{u\cdot}\|_2},
 \label{eq:nodefactor}
 \end{equation}
-and for one propagation step, $\bm G=\Db{}^{-1}\Wb$, it factorizes as $\snr_u=\mar_u\sqrt{\deff_u}$ into the \emph{margin} and the \emph{effective degree}
+which depends on the graph, the labels and the operator only: the numerator is the correctly signed minus the wrongly signed weight of row $u$, and the denominator is the factor by which this row scales independent noise.
+A feature model is needed only to turn the node factor into an error probability.
+
+\begin{proposition}[Readout error]\label{prop:readout}
+Suppose that the encoder output is class-centred,
 \begin{equation}
-\mar_u=\frac{\sum_vW_{uv}\,\sstar_{uv}}{\sum_v|W_{uv}|},\qquad
-\deff_u=\frac{\bigl(\sum_v|W_{uv}|\bigr)^2}{\sum_vW_{uv}^2},
-\label{eq:margin}
+\bm H^{(0)}=\ys\bm\mu^{\top}+\bm\Xi,
+\label{eq:features}
 \end{equation}
-where $W_{uv}$ are the entries of $\Wb$: the margin is the correctly signed minus the wrongly signed share of the edge weight of $u$, and $\deff_u\in[1,\tilde d_u]$ counts how many neighbors effectively contribute.
+where $\bm\mu\in\mathbb R^{d_h}$ and the rows of $\bm\Xi$ are i.i.d.\ $\mathcal N(\bm 0,\sigma^2\bm I)$ and independent of the graph and of the scores.
+Let $\bm G$ depend on $(\tilde{\bm A},q,\eta)$ only, and let $\bm Z=\bm G\bm H^{(0)}$ with rows $\bm z_u$.
+The readout $\sgn\langle\bm z_u,\bm\mu\rangle$ misclassifies node $u$ with probability $\Gt\bigl(\snr_u(\bm G)\,\|\bm\mu\|/\sigma\bigr)$, where $\Gt$ is the standard Gaussian tail function.
+\textcolor{blue}{Without Gaussianity, for independent rows with zero mean and covariance $\sigma^2\bm I$, the error is at most $\bigl(1+\snr_u(\bm G)^2\|\bm\mu\|^2/\sigma^2\bigr)^{-1}$ whenever $\snr_u(\bm G)>0$.}
+\end{proposition}
+
+Eq.~\eqref{eq:features} is the feature model of contextual stochastic block models~\citep{CSBM,GCTheory}, imposed on the encoder output and conditional on an arbitrary graph.
+It is used in Proposition~\ref{prop:readout} only: the remaining results of this section are statements about the spectrum and the node factor and make no assumption on the features.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Correctness under Exact Signs}\label{sec:theory-correct}
@@ -40,12 +46,20 @@ Theorem~\ref{thm:gauge} specializes structural balance~\citep{Harary1953} and sw
 For an arbitrary calibrator, the frequency of the label signal, $\rho_\eta(q)=\yt^{\top}\bm L_\eta(q)\,\yt/\yt^{\top}\yt$, equals twice the weighted fraction of wrongly signed edges (Theorem~\ref{thm:freq}, Appendix~\ref{app:spectral}).
 This spectral view does not distinguish signing from pruning, since both can move the label signal to frequency zero; the difference appears at node level.
 
+For one propagation step, $\bm G=\Db{}^{-1}\Wb$, the node factor is determined by the \emph{margin} and the \emph{effective degree}
+\begin{equation}
+\mar_u=\frac{\sum_vW_{uv}\,\sstar_{uv}}{\sum_v|W_{uv}|},\qquad
+\deff_u=\frac{\bigl(\sum_v|W_{uv}|\bigr)^2}{\sum_vW_{uv}^2},
+\label{eq:margin}
+\end{equation}
+where $W_{uv}$ are the entries of $\Wb$: the margin is the correctly signed minus the wrongly signed share of the edge weight of $u$, and $\deff_u$ counts how many neighbors effectively contribute.
+
 \begin{theorem}[Node-level separability]\label{thm:snr}
-Let Assumption~\ref{ass:features} hold, let $\bm G$ depend on $(\tilde{\bm A},q,\eta)$ only, and let $\bm Z=\bm G\bm H^{(0)}$ with rows $\bm z_u$.
+Let $\bm G=\Db{}^{-1}\Wb$. For every graph, every labeling and every node $u$:
 
-\smallskip\noindent\textbf{(a)} The readout $\sgn\langle\bm z_u,\bm\mu\rangle$ misclassifies node $u$ with probability $\Gt\bigl(\snr_u(\bm G)\,\|\bm\mu\|/\sigma\bigr)$, where $\Gt$ is the standard Gaussian tail function.
+\smallskip\noindent\textbf{(i)} For every score vector and all strengths, $\snr_u(\bm G)=\mar_u\sqrt{\deff_u}$, with $\mar_u\in[-1,1]$ and $\deff_u\in[1,\tilde d_u]$.
 
-\smallskip\noindent\textbf{(b)} For one step with oracle edge information, $\snr_u$ equals $(1-2\tilde h_u)\sqrt{\tilde d_u}$ for the unsigned operator, $\sqrt{(1-\tilde h_u)\,\tilde d_u}$ for pruning ($W_{uv}=\tilde A_{uv}(1-\tstar_{uv})$), and $\sqrt{\tilde d_u}$ for signing ($W_{uv}=\tilde A_{uv}(1-2\tstar_{uv})$).
+\smallskip\noindent\textbf{(ii)} With oracle edge information, $\snr_u$ equals $(1-2\tilde h_u)\sqrt{\tilde d_u}$ for the unsigned operator ($W_{uv}=\tilde A_{uv}$), $\sqrt{(1-\tilde h_u)\,\tilde d_u}$ for pruning ($W_{uv}=\tilde A_{uv}(1-\tstar_{uv})$), and $\sqrt{\tilde d_u}$ for signing ($W_{uv}=\tilde A_{uv}(1-2\tstar_{uv})$).
 \end{theorem}
 
 Signing and pruning both place a node on the side of its own class, but pruning discards the heterophilic neighbors while signing keeps them as evidence, so $\snr^{\mathrm{sign}}_u/\snr^{\mathrm{prune}}_u=(1-\tilde h_u)^{-1/2}$, which is largest for camouflaged anomalies.
@@ -54,44 +68,9 @@ An unsigned high-pass filter keeps every node on its own side but does not avera
 The extension to non-negative polynomial filters and the first-order effect of an arbitrary calibrator are given in Appendix~\ref{app:node}.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Optimality under Uncertain Signs}\label{sec:theory-optimal}
-
-We now ask which edge weights are best when the edge semantics are uncertain.
-
-\begin{assumption}[Reliability of the scores]\label{ass:reliability}
-Conditionally on the scores, the relative signs $\bar y_u\bar y_v$ of the neighbors $v\neq u$ of a node $u$ are independent, and $\Pr[y_u\neq y_v\mid q]=p(q_{uv})$ for a function $p:[0,1]\to[0,1]$, the \emph{reliability curve} of the calibrator.
-\end{assumption}
-
-The calibrator is calibrated when $p(q)=q$.
-
-\begin{theorem}[Optimal edge weights]\label{thm:optimal}
-Let Assumption~\ref{ass:reliability} hold, and let Assumption~\ref{ass:features} hold with arbitrary independent noise of zero mean and covariance $\sigma^2\bm I$.
-Fix a node $u$ and aggregate $\bm z_u=\sum_v\vartheta_v\bm h^{(0)}_v$ over its neighbors in $\tilde{\bm A}$ with weights $\vartheta_v$ that depend on the scores only.
-Let $c_v=1-2p(q_{uv})$ for $v\neq u$, $c_u=1$, and $\varsigma_v^2=\sigma^2+\|\bm\mu\|^2(1-c_v^2)$.
-With $\hat{\bm\mu}=\bm\mu/\|\bm\mu\|$ and moments taken conditionally on $y_u$ and the scores, the deflection
-\[
-\mathcal J(\bm\vartheta)
-=\frac{\mathbb E\bigl[\bar y_u\langle\bm z_u,\hat{\bm\mu}\rangle\bigr]}{\operatorname{sd}\bigl[\langle\bm z_u,\hat{\bm\mu}\rangle\bigr]}
-\]
-equals $\|\bm\mu\|\sum_v\vartheta_vc_v\big/\bigl(\sum_v\vartheta_v^2\varsigma_v^2\bigr)^{1/2}$, and:
-
-\smallskip\noindent\textbf{(i)} $\mathcal J(\bm\vartheta)\le\mathcal J^\star=\|\bm\mu\|\bigl(\sum_vc_v^2/\varsigma_v^2\bigr)^{1/2}$, with equality if and only if $\vartheta_v\propto c_v/\varsigma_v^2$.
-
-\smallskip\noindent\textbf{(ii)} Over non-negative weights, $\mathcal J(\bm\vartheta)\le\mathcal J^\star_+=\|\bm\mu\|\bigl(\sum_v(c_v)_+^2/\varsigma_v^2\bigr)^{1/2}$, with equality if and only if $\vartheta_v\propto(c_v)_+/\varsigma_v^2$.
-
-\smallskip\noindent\textbf{(iii)} $(\mathcal J^\star)^2-(\mathcal J^\star_+)^2=\|\bm\mu\|^2\sum_{v:\,p(q_{uv})>1/2}c_v^2/\varsigma_v^2$.
-\end{theorem}
-
-The optimal weight is an odd, increasing function of the soft sign $c_v=1-2p(q_{uv})$, and in the regime where aggregation matters most, $\|\bm\mu\|\ll\sigma$, it is exactly proportional to it.
-The unsigned operator ($\vartheta_v\equiv1$), reweighting ($\vartheta_v=1-q_{uv}$), pruning ($\vartheta_v=\mathds{1}[q_{uv}<\tau]$) and the softmax coefficients of GAT~\citep{GAT,GATv2} use non-negative weights, so they are bounded by $\mathcal J^\star_+$, and by part~(iii) what they lose is exactly the information carried by the edges that are more likely heterophilic than not.
-The weight that enters is the true posterior, so a miscalibrated score yields suboptimal weights even when its ordering of the edges is perfect, which motivates the Brier term of Eq.~\eqref{eq:LossEC}.
-When the reliability curve is linear, $p(q)=\eta_0q$, the optimal weights are the row of $\bm W^{(\eta_0)}$, so the strength is the recalibration slope of the frozen scores (Corollary~\ref{cor:slope}, Appendix~\ref{app:node}).
-Assumption~\ref{ass:reliability} asks for evidence about the pair that is not a function of the noise in the propagated features: for scores that are determined by the two endpoint features alone, the theorem describes the operator with the scores held fixed (Appendix~\ref{app:toy} illustrates both cases).
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Error Bound for Estimated Scores}\label{sec:theory-brier}
 
-For the quantity that decides detection, the node factor of Theorem~\ref{thm:snr}, the calibration error enters only through its square, the local Brier score $b^{\eta}_u$ of Definition~\ref{def:brier}, and this holds for every calibrator, without Assumption~\ref{ass:reliability}.
+For the quantity that decides detection, the node factor of Eq.~\eqref{eq:nodefactor}, the calibration error enters only through its square, the local Brier score $b^{\eta}_u$ of Definition~\ref{def:brier}, and this holds for every calibrator, with no assumption on the scores.
 
 \begin{theorem}[The Brier score controls separability]\label{thm:brier-snr}
 Let $\hat q$ be any score vector, let the strengths $\eta_{uv}=\eta_{vu}\ge0$ be uniform or edge-wise, and let $\snr_u$ be the node factor of one propagation step $\bm G=\Db{}^{-1}\Wb$ with the weights of Eq.~\eqref{eq:Wentry}. For every graph, every labeling and every node $u$:
@@ -114,4 +93,79 @@ This is the mechanism that Neyman orthogonality provides in double machine learn
 Part~(i) is the node-level breakdown point: signing repairs a camouflaged node as long as the calibrator's local Brier score stays below $\tfrac14$, the level of the uninformative prediction $\eta\hat q\equiv\tfrac12$, so the threshold cannot be improved.
 Part~(ii) is the global one: for the label frequency to fall, sign errors must be rarer than heterophilic edges, a demanding requirement on graphs whose edge heterophily is a few percent, while a single node gains as soon as $\epsilon_u<\tilde h_u$.
 Soft signs relax the requirement, because an uncertain edge receives a weight near zero instead of a wrong sign.
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Optimality under Uncertain Signs}\label{sec:theory-optimal}
+
+Theorem~\ref{thm:brier-snr} bounds what a given set of weights loses.
+We now ask which edge weights are best when only the scores are known, which requires a model of how the scores relate to the true edge semantics.
+
+\begin{assumption}[Reliability of the scores]\label{ass:reliability}
+\textbf{(a)} $\Pr[y_u\neq y_v\mid\bm q]=p(q_{uv})$ for a function $p:[0,1]\to[0,1]$, the \emph{reliability curve} of the calibrator; the calibrator is calibrated when $p(q)=q$.
+\textbf{(b)} Conditionally on the scores, the relative signs $\bar y_u\bar y_v$ of the neighbors $v\neq u$ of a node $u$ are independent.
+\end{assumption}
+
+Part~(b) is needed only for the variance-aware results of Appendix~\ref{app:node}.
+
+\begin{theorem}[Soft signs are the optimal edge weights]\label{thm:opt}
+Let Assumption~\ref{ass:reliability}(a) hold. Fix a node $u$ and let its row of the
+propagation matrix be any non-zero weights $\bm\vartheta=(\vartheta_v)_v$ over its
+neighbors in $\tilde{\bm A}$ that depend on the scores only. Let
+$\bm c=(c_v)_v$, with $c_v=1-2p(q_{uv})$ for $v\neq u$ and $c_u=1$, be the
+posterior mean of the true signs $(\sstar_{uv})_v$. Then
+\begin{equation}
+\mathbb E\bigl[\snr_u\mid\bm q\bigr]
+=\frac{\langle\bm\vartheta,\bm c\rangle}{\|\bm\vartheta\|_2}
+=\|\bm c\|_2\,\cos\angle(\bm\vartheta,\bm c). \label{eq:opt}
+\end{equation}
+Consequently:
+(i) the maximum over all weights is $\|\bm c\|_2$, attained if and only if
+$\bm\vartheta\propto\bm c$;
+(ii) the maximum over non-negative weights is $\|\bm c_+\|_2$, attained if and
+only if $\bm\vartheta\propto\bm c_+$;
+(iii) $\|\bm c\|_2^2-\|\bm c_+\|_2^2=\sum_{v:\,p(q_{uv})>1/2}c_v^2$.
+\end{theorem}
+
+\begin{table}[t]
+\caption{Edge-modification rules as weight vectors at a node $u$, for
+calibrated scores ($c_v=1-2q_{uv}$). A bar is the mean over the $\tilde d_u$
+edges of $u$; $n_+$ counts the edges with $c_v>0$ and $\overline{c}_+$ is
+their mean.}
+\label{tab:rules}
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Rule & $\vartheta_v$ & $\mathbb E[\snr_u\mid\bm q]$\\
+\midrule
+Unsigned (GCN, BWGNN) & $1$ & $\sqrt{\tilde d_u}\;\overline{c}$\\
+Reweighting & $1-q_{uv}$ & $\le\|\bm c_+\|_2$\\
+Pruning & $\mathds{1}[q_{uv}<\tfrac12]$ & $\sqrt{n_+}\;\overline{c}_+$\\
+Softmax attention & $\ge 0$ & $\le\|\bm c_+\|_2$\\
+Hard signs & $\sgn(c_v)$ & $\sqrt{\tilde d_u}\;\overline{|c|}$\\
+Soft signs (ESO-GAD) & $c_v$ & $\sqrt{\tilde d_u}\,\bigl(\overline{c^2}\bigr)^{1/2}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every way of using edge semantics is a choice of $\bm\vartheta$, and
+Eq.~\eqref{eq:opt} ranks them by their angle to the soft signs
+(Table~\ref{tab:rules}). Since
+$(\overline{c^2})^{1/2}\ge\overline{|c|}\ge\overline{c}$, soft signs dominate
+hard signs, which dominate the unsigned operator, and the three coincide only
+when the scores do not distinguish the edges of $u$. All non-negative rules are
+bounded by $\|\bm c_+\|_2$, and by part~(iii) what they lose is the information
+on the edges that are more likely heterophilic than not. With oracle scores,
+$\bm c=(\sstar_{uv})_v$ and the table returns the three values of
+Theorem~\ref{thm:snr}(ii).
+Eq.~\eqref{eq:opt} is Theorem~\ref{thm:brier-snr}(i) in expectation, with the true
+signs replaced by their posterior mean $\bm c$. The ceiling is
+$\|\bm c\|_2^2=\tilde d_u(1-4b^\star_u)$ with
+$b^\star_u=\tilde d_u^{-1}\sum_{v\neq u} p(q_{uv})(1-p(q_{uv}))$, the Brier score of a
+perfectly calibrated score, which mirrors the bound of
+Theorem~\ref{thm:brier-snr}(ii). It is attained with the true posterior in the
+weights, so a miscalibrated score loses separability even when its ordering of
+the edges is perfect. When $p(q)=\eta_0 q$, $\bm c$ is the row of $\bm W^{(\eta_0)}$: the
+strength is the recalibration slope of the frozen scores. The variance-aware
+form of the optimum, which also accounts for the label uncertainty of each
+neighbor, and the resulting error bound are given in Appendix~\ref{app:node}.
 Finally, the operator and the representation are Lipschitz in the local calibration error with degree-free constants (Appendix~\ref{app:stability}).
